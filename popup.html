@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="" width="28" height="28">
+    <h1>Site Blocker</h1>
+    <span id="version" class="version"></span>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><span id="blockCount" class="stat-value">0</span><span class="stat-label">Blocks</span></div>
+    <div class="stat"><span id="timeSaved" class="stat-value">0m</span><span class="stat-label">Time saved</span></div>
+    <div class="stat"><span id="feedToday" class="stat-value">0m</span><span class="stat-label">Feed today</span></div>
+  </div>
+  <div class="feed-track"><div id="feedFill"></div></div>
+
+  <button id="blockCurrent" class="primary">Block this site</button>
+
+  <h2>Blocked Sites</h2>
+  <div class="group">
+    <ul id="list"></ul>
+    <p id="empty" class="row empty">No blocked sites yet</p>
+    <form id="addForm" class="row">
+      <input id="siteInput" placeholder="Add a site, e.g. youtube.com" autocomplete="off" spellcheck="false">
+      <button type="submit" class="text-btn">Add</button>
+    </form>
+  </div>
+
+  <h2>Timed Feed Sites</h2>
+  <div class="group">
+    <ul id="feedList"></ul>
+    <form id="feedForm" class="row">
+      <input id="feedInput" placeholder="Add a feed, e.g. news.ycombinator.com" autocomplete="off" spellcheck="false">
+      <button type="submit" class="text-btn">Add</button>
+    </form>
+  </div>
+  <p class="footnote">Not blocked, but each visit runs on a 5-min timer, then rests 30 min. Past your daily goal they stay shut. A reason opens them anytime.</p>
+
+  <h2>Daily Feed Goal</h2>
+  <div class="group">
+    <form id="goalForm" class="row">
+      <input id="goalInput" type="number" min="1" max="600" step="1" placeholder="15">
+      <span class="unit">min a day</span>
+      <button type="submit" class="text-btn">Save</button>
+    </form>
+  </div>
+  <p class="footnote">Each typed reason opens a site for 5 minutes. A bar on the page tracks today's total against this goal. <a href="log.html" target="_blank" id="logLink">See your reasons →</a></p>
+
+  <h2>Redirect To</h2>
+  <div class="group">
+    <form id="redirectForm" class="row">
+      <input id="redirectInput" placeholder="https://…" autocomplete="off" spellcheck="false">
+      <button type="submit" class="text-btn">Save</button>
+    </form>
+  </div>
+  <p class="footnote">Blocked sites land here after a short breathe. Leave blank to stay on the breathe screen.</p>
+
+  <h2>Let Through Tab Group</h2>
+  <div class="group">
+    <form id="allowGroupForm" class="row">
+      <input id="allowGroupInput" placeholder="Group name, e.g. Claude" autocomplete="off" spellcheck="false">
+      <button type="submit" class="text-btn">Save</button>
+    </form>
+  </div>
+  <p class="footnote">Tabs in a tab group whose name contains this aren't blocked, so Claude for Chrome can work. Leave blank to block every tab.</p>
+
+  <div id="status" class="toast" role="status"></div>
+
+  <!-- One sheet for both questions: the intention when blocking, the reason when unblocking. -->
+  <div id="sheet" class="sheet" hidden>
+    <form id="sheetForm" class="sheet-card">
+      <h3 id="sheetTitle"></h3>
+      <p id="sheetMessage" class="sheet-message"></p>
+      <textarea id="sheetInput" rows="3" maxlength="300" spellcheck="true"></textarea>
+      <p id="sheetHint" class="sheet-hint"></p>
+      <div class="sheet-buttons">
+        <button type="button" id="sheetCancel" class="sheet-btn">Cancel</button>
+        <button type="submit" id="sheetOk" class="sheet-btn strong" disabled></button>
+      </div>
+    </form>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

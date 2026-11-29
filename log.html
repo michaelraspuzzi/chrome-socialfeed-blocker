@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reason Log</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="log.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Reason Log</h1>
+      <p id="summary" class="summary"></p>
+    </div>
+    <button id="csv" type="button">Download CSV</button>
+  </header>
+  <main id="days"></main>
+  <p id="empty" class="empty" hidden>No reasons yet. When you open a blocked site with a reason, it shows up here.</p>
+  <script src="shared.js"></script>
+  <script src="log.js"></script>
+</body>
+</html>

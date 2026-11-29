@@ -1,0 +1,166 @@
+/* Modeled on the Apple Watch Breathe / Mindfulness flower. Always dark, it's a moment of calm. */
+:root {
+  --breath: 8s;          /* one full in + out */
+  --petal: 120px;
+  --spread: 60px;
+  --mint: 110, 235, 200;
+  --teal: 64, 200, 224;
+  --label: #f5f5f7;
+  --secondary: rgba(235, 235, 245, .55);
+  --tertiary: rgba(235, 235, 245, .3);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, #0c1a1d 0%, #000 60%);
+  color: var(--label);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+main { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px; }
+
+.flower {
+  position: relative;
+  width: calc(var(--petal) + var(--spread) * 2);
+  height: calc(var(--petal) + var(--spread) * 2);
+  margin-bottom: 44px;
+  animation: spin var(--breath) ease-in-out infinite;
+}
+.petal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--petal);
+  height: var(--petal);
+  margin: calc(var(--petal) / -2) 0 0 calc(var(--petal) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(var(--mint), .85), rgba(var(--teal), .55) 70%);
+  mix-blend-mode: screen;
+  opacity: .7;
+  animation: bloom var(--breath) ease-in-out infinite;
+}
+
+h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.cue {
+  margin: 4px 0 0;
+  height: 20px;
+  font-size: 15px;
+  color: var(--secondary);
+  transition: opacity .6s ease;
+}
+.cue.fade { opacity: 0; }
+
+
+
+
+
+footer {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(200px, calc(100% - 32px));
+  text-align: center;
+  font-size: 12px;
+  color: var(--tertiary);
+}
+.bar { margin-top: 10px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+#fill { height: 100%; width: 0; border-radius: 2px; background: rgba(var(--mint), .7); }
+
+@keyframes bloom {
+  0%, 100% { transform: rotate(var(--a)) translateX(0) scale(.4); }
+  50%      { transform: rotate(var(--a)) translateX(var(--spread)) scale(1); }
+}
+@keyframes spin {
+  0%, 100% { transform: rotate(-30deg) scale(.9); }
+  50%      { transform: rotate(30deg) scale(1); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flower, .petal { animation: none; }
+  .petal { transform: rotate(var(--a)) translateX(calc(var(--spread) * .7)) scale(.8); }
+}
+
+
+[hidden] { display: none !important; }
+
+.line {
+  margin: 28px 0 0;
+  max-width: 420px;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+  color: var(--secondary);
+  opacity: 0;
+  animation: rise 1.2s cubic-bezier(.2, .8, .2, 1) .6s forwards;
+}
+.line::first-letter { text-transform: uppercase; }
+.line.intention { color: rgba(var(--mint), .9); }
+
+/* ---- "I need it" ---- */
+.need-it {
+  margin-top: 40px;
+  padding: 6px 12px;
+  border: none;
+  background: none;
+  color: var(--tertiary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color .2s, background .2s;
+}
+.need-it:hover { color: var(--secondary); background: rgba(255, 255, 255, .05); }
+
+.pass-form {
+  margin-top: 32px;
+  width: min(420px, calc(100vw - 32px));
+  text-align: left;
+  animation: rise .4s cubic-bezier(.2, .8, .2, 1);
+}
+.pass-form textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+}
+.pass-form textarea:focus { border-color: rgba(var(--mint), .5); }
+.pass-form textarea::placeholder { color: var(--tertiary); }
+.pass-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.hint { flex: 1; font-size: 12px; color: var(--tertiary); }
+.hint.over { color: #ff9f7a; }
+#go {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(var(--mint), .85);
+  color: #04221b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#go:disabled { background: rgba(255, 255, 255, .08); color: var(--tertiary); cursor: default; }
