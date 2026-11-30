@@ -48,6 +48,7 @@ async function render() {
   $("feedList").innerHTML = "";
   for (const site of feedSites.filter(s => !sites.includes(s))) {
     const li = document.createElement("li");
+    li.dataset.site = site;
     const name = document.createElement("span");
     name.textContent = site;
     const del = document.createElement("button");
@@ -157,7 +158,7 @@ async function removeSite(site) {
     okLabel: "Unblock",
     check: text => checkReason(text, used).problem
   });
-  if (reason == null) return;
+  if (reason == null) return false;
 
   const { passLog } = await todaysReasons();
   passLog.push({ at: Date.now(), kind: "unblock", site, url: "", reason, intention });
@@ -169,6 +170,7 @@ async function removeSite(site) {
   await chrome.storage.sync.set({ sites: sites.filter(s => s !== site), intentions });
   render();
   flash(`${site} unblocked`);
+  return true;
 }
 
 const MINUTES_PER_BLOCK = 10;
@@ -190,10 +192,22 @@ $("feedForm").onsubmit = async e => {
   const site = normalize($("feedInput").value);
   if (!site) return flash("Enter a valid domain");
   const { feedSites = DEFAULT_FEED_SITES } = await chrome.storage.sync.get("feedSites");
-  if (!feedSites.includes(site)) await chrome.storage.sync.set({ feedSites: [...feedSites, site].sort() });
+  const already = feedSites.includes(site);
+  // Blocking wins over timing, so a blocked site has to come off the block list first.
+  // That's the same unblock (with a reason) as the red button.
+  const wasBlocked = (await getSites()).includes(site);
+  if (wasBlocked && !(await removeSite(site))) return flash(`${site} is still blocked`);
+  if (!already) await chrome.storage.sync.set({ feedSites: [...feedSites, site].sort() });
   $("feedInput").value = "";
-  render();
-  flash(`${site} is on a 5-min timer`);
+  await render();
+  // The list scrolls, so bring the site into view; otherwise it can land below the fold.
+  const li = $("feedList").querySelector(`li[data-site="${CSS.escape(site)}"]`);
+  if (li) {
+    const ul = $("feedList");
+    ul.scrollTop = li.offsetTop - ul.offsetTop - (ul.clientHeight - li.offsetHeight) / 2;
+    li.classList.add("added");
+  }
+  flash(already && !wasBlocked ? `${site} is already on a timer` : `${site} is on a ${PASS_MINUTES}-min timer`);
 };
 
 $("goalForm").onsubmit = async e => {

@@ -1,5 +1,10 @@
 # Update log
 
+## 1.4.1 — Nov 29, 2026
+- **Adding a timed feed site shows it.** The list only showed about four sites, so a new one sorted near the end (youtube, tiktok, substack) was saved out of sight. The list now scrolls to it and highlights it.
+- **Adding a blocked site to the timer asks to unblock it first**, with a reason, like the red button. Before, it was saved but stayed blocked and hidden while the popup said it was timed.
+- Adding a site that's already timed says so.
+
 ## 1.4 — Nov 29, 2026
 - **Timers only run while you're looking.** Every countdown pauses when the tab is in the background, the window is minimized or another app is in front. Before, they ran on the clock even behind other windows.
 - **Only scroll pages use the feed timer.** The home feed, explore, Shorts, Reels and similar pages count toward the 5 minutes and your daily goal. Events, profiles, messages and single posts don't.
