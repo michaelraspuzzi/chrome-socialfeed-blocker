@@ -1,5 +1,10 @@
 # Update log
 
+## 1.5 — Nov 29, 2026
+- **Built-in feed sites.** x.com, linkedin.com, youtube.com, substack.com, tiktok.com, instagram.com, facebook.com and reddit.com are always timed and have no remove button. Only their feed pages use the feed timer, so events, DMs, search and posts never trip it. Sites you add yourself can still be removed.
+- **More feed pages caught.** LinkedIn's /feed/foryou (and any /feed/… tab) and substack.com's home and Notes now count as feed.
+- **Feed widget pops up with 2:00 left.** The first 3 minutes of feed time count quietly with nothing on screen. Then the widget pops up with 2 minutes left. Jumping in to check DMs doesn't nag you, but getting stuck scrolling does.
+
 ## 1.4.2 — Nov 29, 2026
 - **Timer counts whenever the page is on screen.** 1.4 also required the page to have keyboard focus, so the timer froze after you typed a URL or while you were in a side panel. Now only a hidden tab, a minimized window or a fully covered window pauses it.
 - **Widget stays visible.** It moves into fullscreen video with you, and comes back if a site rebuilds the page and drops it.

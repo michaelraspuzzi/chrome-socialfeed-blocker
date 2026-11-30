@@ -7,16 +7,22 @@ const LOG_KEEP_DAYS = 90;
 // Feed sites aren't blocked, but each visit runs on a PASS_MINUTES timer. When it runs out the
 // site rests for FEED_REST_MINUTES (and stays shut once you're past the daily goal), unless you
 // type a reason on the breathe page.
-const DEFAULT_FEED_SITES = ["x.com", "linkedin.com", "youtube.com", "instagram.com", "facebook.com", "reddit.com", "tiktok.com"];
+const DEFAULT_FEED_SITES = ["x.com", "linkedin.com", "youtube.com", "substack.com", "instagram.com", "facebook.com", "reddit.com", "tiktok.com"];
 const FEED_REST_MINUTES = 30;
 
 // Only a feed site's scroll pages (home feed, explore, shorts, reels) use the feed countdown.
 // Every other page on it (an event, a profile, messages, a post you were sent) is work: it gets
 // a softer WORK_MINUTES timer that never blocks, and its time is logged apart from feed time.
 // Sites you add yourself have no list here, so the whole site counts as feed.
+// Every site listed here is built in: always timed, and the popup has no remove button for it.
 const WORK_MINUTES = 10;
+// The feed widget stays out of sight for the first few minutes and pops up with this much left.
+const FEED_SHOW_AT_MINUTES = 2;
 const FEED_PATHS = {
-  "linkedin.com": [/^\/$/, /^\/feed\/?$/],
+  // /feed and /feed/foryou, /feed/following… but not /feed/update/<post> (a single post).
+  "linkedin.com": [/^\/$/, /^\/feed(\/[^/]+)?\/?$/],
+  // substack.com's own home and Notes. Posts (on *.substack.com or substack.com/@…) are work.
+  "substack.com": [/^\/$/, /^\/home\/?$/, /^\/notes\/?$/],
   "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/],
   "youtube.com": [/^\/$/, /^\/shorts(\/|$)/, /^\/feed(\/|$)/],
   "instagram.com": [/^\/$/, /^\/explore(\/|$)/, /^\/reels?(\/|$)/, /^\/stories(\/|$)/],
@@ -24,6 +30,12 @@ const FEED_PATHS = {
   "reddit.com": [/^\/$/, /^\/(best|hot|new|top|rising)(\/|$)/, /^\/r\/[^/]+\/?$/, /^\/r\/[^/]+\/(hot|new|top|rising)(\/|$)/],
   "tiktok.com": [/^\/$/, /^\/(foryou|following|friends|explore|live)(\/|$)/]
 };
+
+// Built-in feed sites plus the ones you added, minus anything on the block list (blocking wins).
+function allFeedSites(stored = [], blocked = []) {
+  return [...new Set([...Object.keys(FEED_PATHS), ...stored])].filter(s => !blocked.includes(s)).sort();
+}
+const isBuiltInFeed = site => site in FEED_PATHS;
 
 function isFeedPage(site, url) {
   const rules = FEED_PATHS[site];

@@ -293,7 +293,7 @@ async function getSettings() {
   const { sites = [], redirect = "", allowGroup = DEFAULT_ALLOW_GROUP, feedSites = DEFAULT_FEED_SITES } =
     await chrome.storage.sync.get(["sites", "redirect", "allowGroup", "feedSites"]);
   // A blocked site is fully blocked, so it never also counts as a timed feed site.
-  return { sites, redirect, allowGroup: allowGroup.trim().toLowerCase(), feedSites: feedSites.filter(s => !sites.includes(s)) };
+  return { sites, redirect, allowGroup: allowGroup.trim().toLowerCase(), feedSites: allFeedSites(feedSites, sites) };
 }
 
 // Returns the blocked site that matches url (e.g. "youtube.com" for m.youtube.com), or null.

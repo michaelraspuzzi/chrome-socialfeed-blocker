@@ -208,3 +208,4 @@ body { min-height: 380px; }
 #feedList { max-height: 210px; }
 li.added { animation: added 1.6s ease-out; }
 @keyframes added { from { background: rgba(64, 200, 224, .35); } }
+.built-in { flex: none; font-size: 11px; color: var(--secondary); }

@@ -3,7 +3,10 @@
 // A background tab, a minimized window or a window fully covered by another app doesn't tick.
 // (Keyboard focus doesn't matter: the page still counts while you're in the address bar or a side panel.)
 //
-//   feed / pass  teal ring, 5:00 → 0:00, then the worker sends the tab to the breathe page
+//   feed         counts quietly; the widget pops up with FEED_SHOW_AT_MINUTES (2:00) left, so
+//                hopping in to check DMs stays out of the way but getting stuck scrolling doesn't.
+//                At 0:00 the worker sends the tab to the breathe page.
+//   pass         teal ring, 5:00 → 0:00 from a typed reason, shown the whole time
 //   work         violet ring, 10:00 → 0:00, then amber overtime (+1:23) and a box asking what
 //                you're doing there. Answering starts a fresh 10 minutes. Never blocks.
 (() => {
@@ -48,6 +51,9 @@
       .work .label small.note { color: #c9c0ff; }
       .compact .label small, .compact .tag { display: none; }
       .ending .pill { animation: pulse 1s ease-in-out infinite; }
+      .quiet .pill, .quiet .track { display: none; }
+      .popped .pill { animation: popIn .5s cubic-bezier(.2,1.4,.4,1), pulse 1s ease-in-out .5s 3; }
+      @keyframes popIn { from { transform: translateY(-24px) scale(.8); opacity: 0; } }
       @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(64, 200, 224, .4); } }
       .ask {
         position: fixed; top: 62px; right: 14px; width: 290px; box-sizing: border-box;
@@ -98,6 +104,8 @@
   let pending = 0;    // visible seconds not yet reported
   let url = location.href;
   let askDismissed = false;
+  let wasQuiet = false;
+  const SHOW_AT = 2 * 60e3; // FEED_SHOW_AT_MINUTES in shared.js (banner.js runs without it)
 
   $(".pill").onclick = () => wrap.classList.toggle("compact");
 
@@ -114,6 +122,15 @@
     const left = Math.max(0, Math.min(1, info.left / info.total));
 
     wrap.classList.toggle("work", work);
+    // Feed time stays out of sight until the last FEED_SHOW_AT_MINUTES, then pops up.
+    const quiet = info.mode === "feed" && info.left > SHOW_AT;
+    if (wasQuiet && !quiet) {
+      wrap.classList.remove("compact");
+      wrap.classList.add("popped");
+      setTimeout(() => wrap.classList.remove("popped"), 4000);
+    }
+    wasQuiet = quiet;
+    wrap.classList.toggle("quiet", quiet);
     wrap.style.setProperty("--t", color);
     ring.style.strokeDashoffset = over ? 0 : C * (1 - left);
     $(".time").textContent = over ? "+" + clock(info.left) : clock(Math.max(0, info.left) + 999);
@@ -131,9 +148,9 @@
     // The last minute of feed time: open the widget up and say what's about to happen.
     const ending = !work && info.left <= 60e3;
     wrap.classList.toggle("ending", ending);
-    if (ending) {
-      wrap.classList.remove("compact");
-      today.textContent = info.mode === "pass" ? `${info.site} closes at 0:00` : `feed closes at 0:00 · search & other pages stay open`;
+    if (ending || (info.mode === "feed" && !quiet)) {
+      if (ending) wrap.classList.remove("compact");
+      today.textContent = info.mode === "pass" ? `${info.site} closes at 0:00` : `feed closes at 0:00 · other pages stay open`;
       today.classList.remove("note");
     }
 

@@ -81,7 +81,7 @@ const line = document.getElementById("line");
     line.textContent = FEED_PATHS[SITE] && !sites.includes(SITE)
       ? `Your ${PASS_MINUTES} feed minutes on ${SITE} are up. Search and other pages still open.`
       : `Your ${PASS_MINUTES} minutes on ${SITE} are up`;
-  } else if (feedSites.includes(SITE) && !sites.includes(SITE) && usedMin >= goal) {
+  } else if (allFeedSites(feedSites, sites).includes(SITE) && usedMin >= goal) {
     line.textContent = `That's your ${goal} min of feeds for today`;
   } else if (intention) {
     line.textContent = intention;

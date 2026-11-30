@@ -46,7 +46,7 @@ async function render() {
   // Feed sites that are also blocked are just blocked, so they're left out of this list.
   const { feedSites = DEFAULT_FEED_SITES } = await chrome.storage.sync.get("feedSites");
   $("feedList").innerHTML = "";
-  for (const site of feedSites.filter(s => !sites.includes(s))) {
+  for (const site of allFeedSites(feedSites, sites)) {
     const li = document.createElement("li");
     li.dataset.site = site;
     const name = document.createElement("span");
@@ -60,7 +60,16 @@ async function render() {
       await chrome.storage.sync.set({ feedSites: feedSites.filter(s => s !== site) });
       render();
     };
-    li.append(name, del);
+    if (isBuiltInFeed(site)) {
+      // Built in: always timed. Only its scroll pages use the feed timer, so it can stay on.
+      const lock = document.createElement("small");
+      lock.className = "built-in";
+      lock.textContent = "built in";
+      lock.title = "Always timed. Only the feed pages count; events, messages and search use the work timer.";
+      li.append(name, lock);
+    } else {
+      li.append(name, del);
+    }
     $("feedList").appendChild(li);
   }
 
@@ -192,7 +201,7 @@ $("feedForm").onsubmit = async e => {
   const site = normalize($("feedInput").value);
   if (!site) return flash("Enter a valid domain");
   const { feedSites = DEFAULT_FEED_SITES } = await chrome.storage.sync.get("feedSites");
-  const already = feedSites.includes(site);
+  const already = allFeedSites(feedSites).includes(site);
   // Blocking wins over timing, so a blocked site has to come off the block list first.
   // That's the same unblock (with a reason) as the red button.
   const wasBlocked = (await getSites()).includes(site);
