@@ -78,7 +78,9 @@ const line = document.getElementById("line");
   const intention = intentions[SITE]?.text;
   const { usedMin, goal } = await getFeedToday();
   if (params.get("ended")) {
-    line.textContent = `Your ${PASS_MINUTES} minutes on ${SITE} are up`;
+    line.textContent = FEED_PATHS[SITE] && !sites.includes(SITE)
+      ? `Your ${PASS_MINUTES} feed minutes on ${SITE} are up. Search and other pages still open.`
+      : `Your ${PASS_MINUTES} minutes on ${SITE} are up`;
   } else if (feedSites.includes(SITE) && !sites.includes(SITE) && usedMin >= goal) {
     line.textContent = `That's your ${goal} min of feeds for today`;
   } else if (intention) {

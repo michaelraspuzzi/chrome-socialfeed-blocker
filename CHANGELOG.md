@@ -1,5 +1,11 @@
 # Update log
 
+## 1.4.2 — Nov 29, 2026
+- **Timer counts whenever the page is on screen.** 1.4 also required the page to have keyboard focus, so the timer froze after you typed a URL or while you were in a side panel. Now only a hidden tab, a minimized window or a fully covered window pauses it.
+- **Widget stays visible.** It moves into fullscreen video with you, and comes back if a site rebuilds the page and drops it.
+- **TikTok research is work time.** Only For You, Following, Friends, Explore and LIVE use the feed timer. Search, profiles and single videos get the 10-min work timer.
+- **You see it coming.** In the last minute the widget opens up and says "feed closes at 0:00 · search & other pages stay open". The breathe page says the same once time's up.
+
 ## 1.4.1 — Nov 29, 2026
 - **Adding a timed feed site shows it.** The list only showed about four sites, so a new one sorted near the end (youtube, tiktok, substack) was saved out of sight. The list now scrolls to it and highlights it.
 - **Adding a blocked site to the timer asks to unblock it first**, with a reason, like the red button. Before, it was saved but stayed blocked and hidden while the popup said it was timed.

@@ -22,7 +22,7 @@ const FEED_PATHS = {
   "instagram.com": [/^\/$/, /^\/explore(\/|$)/, /^\/reels?(\/|$)/, /^\/stories(\/|$)/],
   "facebook.com": [/^\/$/, /^\/home(\.php)?\/?$/, /^\/watch(\/|$)/, /^\/reels?(\/|$)/],
   "reddit.com": [/^\/$/, /^\/(best|hot|new|top|rising)(\/|$)/, /^\/r\/[^/]+\/?$/, /^\/r\/[^/]+\/(hot|new|top|rising)(\/|$)/],
-  "tiktok.com": [/./]
+  "tiktok.com": [/^\/$/, /^\/(foryou|following|friends|explore|live)(\/|$)/]
 };
 
 function isFeedPage(site, url) {

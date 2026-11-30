@@ -1,6 +1,7 @@
 // Injected into tabs on a timed site. The widget counts down whatever the tab is timing (see the
-// Timers section in background.js) and reports the seconds the page is actually in front of you:
-// visible AND focused. A background tab or another window in front doesn't tick.
+// Timers section in background.js) and reports the seconds the page is actually on screen.
+// A background tab, a minimized window or a window fully covered by another app doesn't tick.
+// (Keyboard focus doesn't matter: the page still counts while you're in the address bar or a side panel.)
 //
 //   feed / pass  teal ring, 5:00 → 0:00, then the worker sends the tab to the breathe page
 //   work         violet ring, 10:00 → 0:00, then amber overtime (+1:23) and a box asking what
@@ -81,7 +82,14 @@
         <small></small>
       </form>
     </div>`;
-  document.documentElement.appendChild(host);
+  // Keep the widget on screen: some sites (TikTok, YouTube) rebuild the page and drop it, and
+  // fullscreen video covers everything outside the fullscreen element.
+  const mount = () => {
+    const parent = document.fullscreenElement || document.documentElement;
+    if (host.parentNode !== parent) parent.appendChild(host);
+  };
+  mount();
+  document.addEventListener("fullscreenchange", mount);
 
   const $ = s => root.querySelector(s);
   const wrap = $(".wrap"), ring = $(".ring"), ask = $(".ask"), input = $(".ask input"), hint = $(".ask small");
@@ -120,7 +128,14 @@
     today.textContent = info.note || mins;
     today.classList.toggle("note", !!info.note);
     $(".pill").title = (info.note ? mins + "\n" : "") + "Click to shrink";
-    wrap.classList.toggle("ending", !work && info.left <= 60e3);
+    // The last minute of feed time: open the widget up and say what's about to happen.
+    const ending = !work && info.left <= 60e3;
+    wrap.classList.toggle("ending", ending);
+    if (ending) {
+      wrap.classList.remove("compact");
+      today.textContent = info.mode === "pass" ? `${info.site} closes at 0:00` : `feed closes at 0:00 · search & other pages stay open`;
+      today.classList.remove("note");
+    }
 
     const showAsk = over && !askDismissed;
     if (showAsk && ask.hidden) {
@@ -135,6 +150,7 @@
     host.remove();
     clearInterval(timer);
     removeEventListener("pagehide", onHide);
+    document.removeEventListener("fullscreenchange", mount);
     window.__siteBlockerBanner = false;
   }
 
@@ -173,7 +189,8 @@
       navigated(old);
       return;
     }
-    if (info && document.visibilityState === "visible" && document.hasFocus()) {
+    mount();
+    if (info && document.visibilityState === "visible") {
       pending++;
       info.left -= 1000;
       if (info.mode === "work") info.workMin += 1 / 60; else info.usedMin += 1 / 60;
