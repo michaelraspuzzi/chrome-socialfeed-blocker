@@ -12,13 +12,32 @@ const DEFAULT_ALLOW_GROUP = "Claude";
 
 importScripts("shared.js");
 
-// ---- Passes ----
-// Typing a real reason on the breathe page buys one tab PASS_MINUTES on that one site.
-// Passes live in storage.session ({ [tabId]: { site, until } }) so they survive worker restarts.
+// ---- Timers ----
+// Every timer runs only while its page is on screen: the banner in the tab reports the seconds
+// the page was visible and focused, and the worker takes them off. A tab in the background, a
+// minimized window or another app in front uses no time.
+//
+//   pass  A typed reason on the breathe page: PASS_MINUTES for that one tab. passes[tabId]
+//   feed  The free countdown on a feed site's scroll pages (see FEED_PATHS), shared by every tab
+//         on that site. When it runs out, the site's feed pages rest FEED_REST_MINUTES, and they
+//         stay shut once you're past the daily goal. freeSessions[site]
+//   work  Any other page on a feed site: a WORK_MINUTES timer that never blocks. At 0:00 the
+//         widget asks what you're doing and counts overtime. workSessions[site]
+//
+// All live in storage.session, so they survive worker restarts and clear with the browser.
+// A feed or work timer left alone for FEED_REST_MINUTES starts fresh next time.
+
+const REST_MS = FEED_REST_MINUTES * 60e3;
+const PASS_MS = PASS_MINUTES * 60e3;
+const WORK_MS = WORK_MINUTES * 60e3;
+
 async function getPasses() {
   const { passes = {} } = await chrome.storage.session.get("passes");
   const now = Date.now();
-  for (const id of Object.keys(passes)) if (passes[id].until <= now) delete passes[id];
+  for (const id of Object.keys(passes)) {
+    const p = passes[id];
+    if (!(p.left > 0) || now - (p.lastAt || 0) > REST_MS) delete passes[id];
+  }
   return passes;
 }
 
@@ -37,120 +56,234 @@ async function grantPass(tabId, site, reason, url) {
 
   const { usedMin, goal } = await getFeedToday();
   const cutoff = Date.now() - LOG_KEEP_DAYS * 864e5;
-  passLog.push({
-    at: Date.now(), site, url, reason: reason.trim().replace(/\s+/g, " "),
-    intention: intentions[site]?.text || "", usedMinBefore: Math.round(usedMin), goal
-  });
+  const clean = reason.trim().replace(/\s+/g, " ");
+  passLog.push({ at: Date.now(), site, url, reason: clean, intention: intentions[site]?.text || "", usedMinBefore: Math.round(usedMin), goal });
   await chrome.storage.local.set({ passLog: passLog.filter(e => e.at >= cutoff) });
 
   const passes = await getPasses();
-  const until = Date.now() + PASS_MINUTES * 60e3;
-  passes[tabId] = { site, until, reason: reason.trim().replace(/\s+/g, " ") };
+  passes[tabId] = { site, left: PASS_MS, total: PASS_MS, lastAt: Date.now(), reason: clean };
   await chrome.storage.session.set({ passes });
-  chrome.alarms.create("pass-" + tabId, { when: until });
   await syncRules();
-  return { ok: true, until };
+  return { ok: true };
 }
-
-// ---- Timed feed sites ----
-// One free session per site: every tab on x.com shares the same countdown, so opening a new tab
-// doesn't reset it. Sessions live in storage.session as { [site]: { until } }.
-async function handleFeed(tabId, url, tab) {
-  const { feedSites, allowGroup } = await getSettings();
-  const site = matchSite(url, feedSites);
-  if (!site || (await passFor(tabId, site)) || (await isAllowedTab(tab, allowGroup))) return;
-
-  const now = Date.now();
-  const { freeSessions = {} } = await chrome.storage.session.get("freeSessions");
-  const s = freeSessions[site];
-  let until;
-  if (s && s.until > now) {
-    until = s.until; // join the session already running in another tab
-  } else {
-    const resting = s && now < s.until + FEED_REST_MINUTES * 60e3;
-    const { usedMin, goal } = await getFeedToday();
-    if (resting || usedMin >= goal) {
-      chrome.tabs.update(tabId, { url: blockedUrl(site, url, !!resting) });
-      return;
-    }
-    until = now + PASS_MINUTES * 60e3;
-    freeSessions[site] = { until };
-    await chrome.storage.session.set({ freeSessions });
-  }
-
-  const passes = await getPasses();
-  passes[tabId] = { site, until, free: true };
-  await chrome.storage.session.set({ passes });
-  chrome.alarms.create("pass-" + tabId, { when: until });
-  showBanner(tabId); // may be too early on a loading page; the "complete" event shows it again
-}
-
-// Tabs whose pass just ended. The banner's last report (sent as the page goes away) arrives a
-// moment after, so ticks from these tabs still count toward today for a short while.
-const recentlyEnded = new Map();
 
 async function endPass(tabId) {
   const passes = await getPasses();
   const p = passes[tabId];
-  if (p) recentlyEnded.set(tabId, Date.now());
   delete passes[tabId];
   await chrome.storage.session.set({ passes });
-  chrome.alarms.clear("pass-" + tabId);
   await syncRules();
   return p;
 }
 
-chrome.alarms.onAlarm.addListener(async alarm => {
-  if (!alarm.name.startsWith("pass-")) return;
-  const tabId = Number(alarm.name.slice(5));
-  const { passes = {} } = await chrome.storage.session.get("passes");
-  const p = passes[tabId];
+// The shared feed countdown for a site. Returns { s } when it's running, { blocked, resting }
+// when the site is resting or past the daily goal, or {} when nothing runs and start is false.
+async function feedSession(site, start) {
+  const now = Date.now();
+  const { freeSessions = {} } = await chrome.storage.session.get("freeSessions");
+  let s = freeSessions[site];
+  if (s && s.left > 0 && now - s.lastAt > REST_MS) s = null;
+  if (s && s.left > 0) return { s, all: freeSessions };
+  const resting = !!(s && s.endedAt && now < s.endedAt + REST_MS);
+  const { usedMin, goal } = await getFeedToday();
+  if (resting || usedMin >= goal) return { blocked: true, resting };
+  if (!start) return {};
+  s = freeSessions[site] = { left: PASS_MS, total: PASS_MS, lastAt: now };
+  await chrome.storage.session.set({ freeSessions });
+  return { s, all: freeSessions };
+}
+
+function freshWork(w, now) {
+  return w && now - w.lastAt <= REST_MS ? w : { left: WORK_MS, total: WORK_MS, lastAt: now, note: "" };
+}
+
+// What a tab on this url is timing: { mode: "pass" | "feed" | "work", site }, or null.
+async function modeFor(tabId, url) {
+  const { sites, feedSites } = await getSettings();
+  const blocked = matchSite(url, sites);
+  if (blocked) return (await passFor(tabId, blocked)) ? { mode: "pass", site: blocked } : null;
+  const site = matchSite(url, feedSites);
+  if (!site) return null;
+  if (!isFeedPage(site, url)) return { mode: "work", site };
+  return { mode: (await passFor(tabId, site)) ? "pass" : "feed", site };
+}
+
+// Run on every navigation (including in-page ones on single-page apps like LinkedIn): send the
+// tab to the breathe page if it shouldn't be here, otherwise put the widget on it.
+async function checkTab(tabId, url, tab) {
+  const { sites, feedSites, allowGroup } = await getSettings();
+  if (await isAllowedTab(tab, allowGroup)) return;
+  const blocked = matchSite(url, sites);
+  if (blocked) {
+    if (await passFor(tabId, blocked)) showBanner(tabId);
+    else chrome.tabs.update(tabId, { url: blockedUrl(blocked, url) });
+    return;
+  }
+  const site = matchSite(url, feedSites);
+  if (!site) return;
+  if (isFeedPage(site, url) && !(await passFor(tabId, site))) {
+    const f = await feedSession(site, false);
+    if (f.blocked) return void chrome.tabs.update(tabId, { url: blockedUrl(site, url, f.resting) });
+  }
+  showBanner(tabId);
+}
+
+// The feed countdown ran out: every tab on the site's feed pages goes to the breathe page.
+// Tabs on its work pages stay where they are.
+async function closeFeed(site, ended) {
+  const { allowGroup } = await getSettings();
+  for (const tab of await chrome.tabs.query({})) {
+    if (!tab.url || !matchSite(tab.url, [site]) || !isFeedPage(site, tab.url)) continue;
+    if ((await passFor(tab.id, site)) || (await isAllowedTab(tab, allowGroup))) continue;
+    chrome.tabs.update(tab.id, { url: blockedUrl(site, tab.url, ended) });
+  }
+}
+
+async function addFeedSeconds(secs) {
+  const { feedSeconds = {} } = await chrome.storage.local.get("feedSeconds");
+  const today = dayKey(), cutoff = dayKey(new Date(Date.now() - LOG_KEEP_DAYS * 864e5));
+  feedSeconds[today] = (feedSeconds[today] || 0) + secs;
+  for (const day of Object.keys(feedSeconds)) if (day < cutoff) delete feedSeconds[day];
+  await chrome.storage.local.set({ feedSeconds });
+}
+
+// Work time per day and site, and the pages it went to, for the log.
+async function logWork(site, url, title, secs) {
+  const { workSeconds = {}, workPages = {} } = await chrome.storage.local.get(["workSeconds", "workPages"]);
+  const today = dayKey(), cutoff = dayKey(new Date(Date.now() - LOG_KEEP_DAYS * 864e5));
+  const day = workSeconds[today] ||= {};
+  day[site] = (day[site] || 0) + secs;
+  let path = "/";
+  try { path = new URL(url).pathname.replace(/\/+$/, "") || "/"; } catch {}
+  const pages = (workPages[today] ||= {})[site] ||= {};
+  const page = pages[path] ||= { title: "", secs: 0 };
+  page.secs += secs;
+  if (title) page.title = title.replace(/^\(\d+\+?\)\s*/, "").slice(0, 160);
+  for (const d of Object.keys(workSeconds)) if (d < cutoff) delete workSeconds[d];
+  for (const d of Object.keys(workPages)) if (d < cutoff) delete workPages[d];
+  await chrome.storage.local.set({ workSeconds, workPages });
+}
+
+// Take `secs` visible seconds off whatever this tab is timing, then return what the widget shows.
+// secs = 0 just reads (and starts the feed countdown if none is running).
+async function tick(tabId, url, title, secs) {
+  const m = await modeFor(tabId, url);
+  if (!m) return null;
+  const now = Date.now(), ms = secs * 1000;
+
+  if (m.mode === "work") {
+    const { workSessions = {} } = await chrome.storage.session.get("workSessions");
+    const w = workSessions[m.site] = freshWork(workSessions[m.site], now);
+    w.left -= ms;
+    w.lastAt = now;
+    await chrome.storage.session.set({ workSessions });
+    if (secs) await logWork(m.site, url, title, secs);
+  } else {
+    if (secs) await addFeedSeconds(secs);
+    if (m.mode === "pass") {
+      const passes = await getPasses();
+      const p = passes[tabId];
+      p.left -= ms;
+      p.lastAt = now;
+      await chrome.storage.session.set({ passes });
+      if (p.left <= 0) await passEnded(tabId, p);
+    } else {
+      const f = await feedSession(m.site, true);
+      if (f.blocked) {
+        await closeFeed(m.site, f.resting);
+      } else {
+        f.s.left -= ms;
+        f.s.lastAt = now;
+        if (f.s.left <= 0) f.s.endedAt = now;
+        await chrome.storage.session.set({ freeSessions: f.all });
+        if (f.s.left <= 0) await closeFeed(m.site, true);
+      }
+    }
+  }
+  return view(tabId, url);
+}
+
+async function passEnded(tabId, p) {
   await endPass(tabId);
-  if (!p) return;
   try {
     const tab = await chrome.tabs.get(tabId);
-    const { allowGroup } = await getSettings();
-    if (matchSite(tab.url, [p.site]) && !(await isAllowedTab(tab, allowGroup))) {
-      chrome.tabs.update(tabId, { url: blockedUrl(p.site, tab.url, true) });
+    const { sites, allowGroup } = await getSettings();
+    if (!matchSite(tab.url, [p.site]) || (await isAllowedTab(tab, allowGroup))) return;
+    // On a blocked site the time's simply up. On a feed site the normal feed rules take over.
+    if (sites.includes(p.site)) chrome.tabs.update(tabId, { url: blockedUrl(p.site, tab.url, true) });
+    else if (isFeedPage(p.site, tab.url)) {
+      const f = await feedSession(p.site, false);
+      if (f.blocked) chrome.tabs.update(tabId, { url: blockedUrl(p.site, tab.url, true) });
     }
   } catch {} // tab is gone
-});
+}
+
+async function view(tabId, url) {
+  const m = await modeFor(tabId, url);
+  if (!m) return null;
+  const { intentions = {} } = await chrome.storage.sync.get("intentions");
+  const intention = intentions[m.site]?.text || "";
+  const base = { ...m, ...(await getFeedToday()) };
+
+  if (m.mode === "work") {
+    const { workSessions = {} } = await chrome.storage.session.get("workSessions");
+    const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
+    const w = freshWork(workSessions[m.site], Date.now());
+    return { ...base, left: w.left, total: w.total, note: w.note, workMin: (workSeconds[dayKey()]?.[m.site] || 0) / 60 };
+  }
+  if (m.mode === "pass") {
+    const p = await passFor(tabId, m.site);
+    return p && { ...base, left: p.left, total: p.total, note: p.reason || intention };
+  }
+  const { freeSessions = {} } = await chrome.storage.session.get("freeSessions");
+  const s = freeSessions[m.site];
+  return s && s.left > 0 ? { ...base, left: s.left, total: s.total, note: intention } : null;
+}
+
+// Answering "what are you doing here?" when the work timer hits 0:00 starts a fresh one.
+async function workNote(tabId, site, url, note) {
+  const clean = String(note || "").trim().replace(/\s+/g, " ");
+  if (clean.split(" ").filter(w => w.length > 1).length < 3) return { ok: false, problem: "a few more words" };
+  const now = Date.now();
+  const { workSessions = {} } = await chrome.storage.session.get("workSessions");
+  const before = workSessions[site];
+  workSessions[site] = { left: WORK_MS, total: WORK_MS, lastAt: now, note: clean };
+  await chrome.storage.session.set({ workSessions });
+
+  const { workLog = [] } = await chrome.storage.local.get("workLog");
+  workLog.push({ at: now, site, url, note: clean, overMin: before ? Math.max(0, Math.round(-before.left / 60e3)) : 0 });
+  const cutoff = now - LOG_KEEP_DAYS * 864e5;
+  await chrome.storage.local.set({ workLog: workLog.filter(e => e.at >= cutoff) });
+  return { ok: true, view: await view(tabId, url) };
+}
+
+// Ticks from several tabs can land at once; run them one at a time so none overwrite another.
+let timerQueue = Promise.resolve();
+function queued(fn) {
+  const p = timerQueue.then(fn);
+  timerQueue = p.catch(e => console.error("timer", e));
+  return p;
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tabId = sender.tab?.id;
-  if (msg.type === "pass" && tabId != null) {
+  if (tabId == null) return;
+  if (msg.type === "pass") {
     grantPass(tabId, msg.site, msg.reason, msg.url).then(reply);
     return true;
   }
-  if (msg.type === "passInfo" && tabId != null) {
-    (async () => {
-      const p = await passFor(tabId);
-      if (!p) return reply(null);
-      // The line under the timer: the reason you typed, else your intention for the site.
-      const { intentions = {} } = await chrome.storage.sync.get("intentions");
-      const note = p.reason || intentions[p.site]?.text || "";
-      reply({ ...p, note, total: PASS_MINUTES * 60e3, ...(await getFeedToday()) });
-    })();
+  if (msg.type === "timer") {
+    const secs = Math.min(Math.max(0, msg.secs | 0), 30);
+    queued(() => tick(tabId, msg.url || sender.tab.url, msg.title || "", secs)).then(reply, () => reply(null));
     return true;
   }
-  if (msg.type === "tick" && tabId != null) {
-    // The banner reports seconds the page was actually visible. Only count tabs on a live pass.
-    (async () => {
-      const ended = recentlyEnded.get(tabId);
-      if (!(await passFor(tabId)) && !(ended && Date.now() - ended < 60e3)) return reply(null);
-      const secs = Math.min(Math.max(0, msg.secs | 0), 30);
-      const { feedSeconds = {} } = await chrome.storage.local.get("feedSeconds");
-      const today = dayKey();
-      feedSeconds[today] = (feedSeconds[today] || 0) + secs;
-      for (const day of Object.keys(feedSeconds)) if (day < dayKey(new Date(Date.now() - LOG_KEEP_DAYS * 864e5))) delete feedSeconds[day];
-      await chrome.storage.local.set({ feedSeconds });
-      reply(await getFeedToday());
-    })();
+  if (msg.type === "workNote") {
+    queued(() => workNote(tabId, msg.site, msg.url, msg.note)).then(reply, () => reply({ ok: false, problem: "try again" }));
     return true;
   }
 });
 
-// Show the timer banner on every page load in a tab that has a pass.
+// Put the widget on the page. banner.js skips itself if it's already there.
 async function showBanner(tabId) {
   try { await chrome.scripting.executeScript({ target: { tabId }, files: ["banner.js"] }); } catch {}
 }
@@ -285,8 +418,8 @@ async function sweepTabs() {
 async function refresh() {
   await syncRules();
   await sweepTabs();
-  // Start timers on feed tabs that were already open.
-  for (const tab of await chrome.tabs.query({})) if (tab.url) await handleFeed(tab.id, tab.url, tab);
+  // Put the widget on feed tabs that were already open.
+  for (const tab of await chrome.tabs.query({})) if (tab.url) await checkTab(tab.id, tab.url, tab);
 }
 
 // A tab can hit a blocked site a moment before Claude for Chrome moves it into its group.
@@ -316,9 +449,9 @@ async function endPassesFor(sites) {
   for (const [id, p] of Object.entries(await getPasses())) {
     if (sites.includes(p.site)) await endPass(Number(id));
   }
-  const { freeSessions = {} } = await chrome.storage.session.get("freeSessions");
-  for (const site of sites) delete freeSessions[site];
-  await chrome.storage.session.set({ freeSessions });
+  const { freeSessions = {}, workSessions = {} } = await chrome.storage.session.get(["freeSessions", "workSessions"]);
+  for (const site of sites) { delete freeSessions[site]; delete workSessions[site]; }
+  await chrome.storage.session.set({ freeSessions, workSessions });
 }
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
@@ -336,20 +469,10 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     }
   }
 
-  if (changeInfo.status === "complete" && tab.url) {
-    const p = await passFor(tabId);
-    if (p && matchSite(tab.url, [p.site])) showBanner(tabId);
-  }
-
-  if (!changeInfo.url) return;
-  const { sites, allowGroup } = await getSettings();
-  const site = matchSite(changeInfo.url, sites);
+  // changeInfo.url also fires for in-page navigation (LinkedIn going from an event to the feed).
   // A pass covers its own site only, so a pass on x.com doesn't open youtube.com in that tab.
-  if (site && !(await passFor(tabId, site)) && !(await isAllowedTab(tab, allowGroup))) {
-    chrome.tabs.update(tabId, { url: blockedUrl(site, changeInfo.url) });
-  } else if (!site) {
-    handleFeed(tabId, changeInfo.url, tab);
-  }
+  const url = changeInfo.url || (changeInfo.status === "complete" && tab.url);
+  if (url) checkTab(tabId, url, tab);
 });
 
 chrome.tabs.onRemoved.addListener(async tabId => {

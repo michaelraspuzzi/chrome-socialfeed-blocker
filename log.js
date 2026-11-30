@@ -11,22 +11,26 @@ const fmtDay = key => {
 const fmtTime = t => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 async function render() {
-  const [{ passLog = [], feedSeconds = {} }, { dailyGoal = DEFAULT_DAILY_GOAL }] = await Promise.all([
-    chrome.storage.local.get(["passLog", "feedSeconds"]),
+  const [{ passLog = [], feedSeconds = {}, workSeconds = {}, workPages = {}, workLog = [] }, { dailyGoal = DEFAULT_DAILY_GOAL }] = await Promise.all([
+    chrome.storage.local.get(["passLog", "feedSeconds", "workSeconds", "workPages", "workLog"]),
     chrome.storage.sync.get("dailyGoal")
   ]);
 
   const byDay = {};
   for (const e of passLog) (byDay[dayKey(new Date(e.at))] ||= []).push(e);
   for (const day of Object.keys(feedSeconds)) byDay[day] ||= [];
+  for (const day of Object.keys(workSeconds)) byDay[day] ||= [];
+  const notesByDay = {};
+  for (const e of workLog) (notesByDay[dayKey(new Date(e.at))] ||= []).push(e);
   const days = Object.keys(byDay).sort().reverse();
 
   $("empty").hidden = days.length > 0;
   const week = days.filter(d => d >= dayKey(new Date(Date.now() - 6 * 864e5)));
   const weekMin = week.reduce((n, d) => n + (feedSeconds[d] || 0) / 60, 0);
   const weekPasses = week.reduce((n, d) => n + byDay[d].length, 0);
+  const weekWork = week.reduce((n, d) => n + Object.values(workSeconds[d] || {}).reduce((a, b) => a + b, 0) / 60, 0);
   $("summary").textContent = days.length
-    ? `Last 7 days: ${weekPasses} reason${weekPasses === 1 ? "" : "s"}, ${formatMinutes(weekMin)} on feeds (goal ${dailyGoal}m a day)`
+    ? `Last 7 days: ${weekPasses} reason${weekPasses === 1 ? "" : "s"}, ${formatMinutes(weekMin)} on feeds (goal ${dailyGoal}m a day), ${formatMinutes(weekWork)} of work on feed sites`
     : "";
 
   $("days").innerHTML = "";
@@ -61,8 +65,43 @@ async function render() {
       ol.append(li);
     }
     if (!byDay[day].length) ol.remove();
+    section.append(...workBlocks(workSeconds[day] || {}, workPages[day] || {}, notesByDay[day] || []));
     $("days").append(section);
   }
+}
+
+// Work time on a feed site that day: total, what you said you were doing, and the pages it went to.
+function workBlocks(secsBySite, pagesBySite, notes) {
+  return Object.entries(secsBySite).sort((a, b) => b[1] - a[1]).map(([site, secs]) => {
+    const div = document.createElement("div");
+    div.className = "work";
+    div.innerHTML = `<div class="work-head"><span class="chip">work</span><b></b><span class="used"></span></div><ul></ul>`;
+    div.querySelector("b").textContent = site;
+    div.querySelector(".used").textContent = formatMinutes(secs / 60);
+    const ul = div.querySelector("ul");
+    for (const e of notes.filter(e => e.site === site).sort((a, b) => a.at - b.at)) {
+      const li = document.createElement("li");
+      li.className = "note";
+      li.textContent = `${fmtTime(e.at)} · ${e.note}` + (e.overMin ? ` (after ${e.overMin}m over)` : "");
+      ul.append(li);
+    }
+    const pages = Object.entries(pagesBySite[site] || {}).sort((a, b) => b[1].secs - a[1].secs);
+    for (const [path, p] of pages.slice(0, 8)) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = `https://${site}${path}`;
+      a.target = "_blank";
+      a.textContent = p.title || path;
+      li.append(a, ` · ${formatMinutes(p.secs / 60) === "0m" ? "<1m" : formatMinutes(p.secs / 60)}`);
+      ul.append(li);
+    }
+    if (pages.length > 8) {
+      const li = document.createElement("li");
+      li.textContent = `+ ${pages.length - 8} more pages`;
+      ul.append(li);
+    }
+    return div;
+  });
 }
 
 $("csv").onclick = async () => {

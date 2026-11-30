@@ -1,5 +1,11 @@
 # Update log
 
+## 1.4 — Nov 29, 2026
+- **Timers only run while you're looking.** Every countdown pauses when the tab is in the background, the window is minimized or another app is in front. Before, they ran on the clock even behind other windows.
+- **Only scroll pages use the feed timer.** The home feed, explore, Shorts, Reels and similar pages count toward the 5 minutes and your daily goal. Events, profiles, messages and single posts don't.
+- **Work timer for everything else on a feed site.** A violet 10:00 countdown marked "work". It never blocks: at 0:00 it turns amber, counts overtime and asks what you're doing there. Answering starts another 10 minutes.
+- **Work time in the log.** Each day shows work minutes per site, what you said you were doing, and the pages you spent it on.
+
 ## 1.3.2 — Nov 29, 2026
 - **Blocking mid-timer works.** Adding a site to the block list now ends every running timer on it and sends those tabs to the breathe page right away. Before, a tab already on the site kept its pass and stayed open.
 - **Time from a cut-short timer still counts.** The widget's last report, sent as the page closes, now counts toward today even when the timer just ended.

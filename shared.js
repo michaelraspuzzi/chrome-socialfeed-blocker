@@ -10,6 +10,27 @@ const LOG_KEEP_DAYS = 90;
 const DEFAULT_FEED_SITES = ["x.com", "linkedin.com", "youtube.com", "instagram.com", "facebook.com", "reddit.com", "tiktok.com"];
 const FEED_REST_MINUTES = 30;
 
+// Only a feed site's scroll pages (home feed, explore, shorts, reels) use the feed countdown.
+// Every other page on it (an event, a profile, messages, a post you were sent) is work: it gets
+// a softer WORK_MINUTES timer that never blocks, and its time is logged apart from feed time.
+// Sites you add yourself have no list here, so the whole site counts as feed.
+const WORK_MINUTES = 10;
+const FEED_PATHS = {
+  "linkedin.com": [/^\/$/, /^\/feed\/?$/],
+  "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/],
+  "youtube.com": [/^\/$/, /^\/shorts(\/|$)/, /^\/feed(\/|$)/],
+  "instagram.com": [/^\/$/, /^\/explore(\/|$)/, /^\/reels?(\/|$)/, /^\/stories(\/|$)/],
+  "facebook.com": [/^\/$/, /^\/home(\.php)?\/?$/, /^\/watch(\/|$)/, /^\/reels?(\/|$)/],
+  "reddit.com": [/^\/$/, /^\/(best|hot|new|top|rising)(\/|$)/, /^\/r\/[^/]+\/?$/, /^\/r\/[^/]+\/(hot|new|top|rising)(\/|$)/],
+  "tiktok.com": [/./]
+};
+
+function isFeedPage(site, url) {
+  const rules = FEED_PATHS[site];
+  if (!rules) return true;
+  try { return rules.some(r => r.test(new URL(url).pathname)); } catch { return true; }
+}
+
 // Local calendar day, so "today" rolls over at midnight where you are, not in UTC.
 function dayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

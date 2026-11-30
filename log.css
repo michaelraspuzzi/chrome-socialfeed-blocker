@@ -35,3 +35,11 @@ li div { min-width: 0; }
 .meta { margin: 2px 0 0; font-size: 12px; color: var(--secondary); }
 .empty { color: var(--secondary); text-align: center; margin-top: 60px; }
 li.unblock .meta { color: var(--red); }
+.work { margin-top: 10px; padding-top: 10px; border-top: .5px solid var(--separator); }
+.work-head { display: flex; align-items: baseline; gap: 8px; }
+.work-head .used { margin-left: auto; }
+.chip { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: #7b6cf6; border-radius: 4px; padding: 2px 5px; }
+.work ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; color: var(--secondary); }
+.work ul li { display: block; padding: 3px 0; border: 0; overflow-wrap: anywhere; }
+.work ul li.note { color: var(--label); }
+.work a { color: var(--blue); text-decoration: none; }
