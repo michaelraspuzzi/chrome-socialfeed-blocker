@@ -117,12 +117,6 @@ function ask({ title, message, placeholder, okLabel, check }) {
   });
 }
 
-// An intention is short, but it has to say something: at least 3 words.
-function checkIntention(text) {
-  const words = text.trim().split(/\s+/).filter(w => /[a-z0-9]/i.test(w));
-  return words.length >= 3 ? "" : `${3 - words.length} more word${words.length === 2 ? "" : "s"}`;
-}
-
 async function todaysReasons() {
   const { passLog = [] } = await chrome.storage.local.get("passLog");
   const today = dayKey();
@@ -133,23 +127,8 @@ async function addSite(raw) {
   const site = normalize(raw);
   if (!site) return flash("Enter a valid domain");
   const sites = await getSites();
-  const { intentions = {} } = await chrome.storage.sync.get("intentions");
-
-  const text = await ask({
-    title: `Block ${site}`,
-    message: "What's your intention? You'll see it when you reach for this site.",
-    placeholder: "e.g. till my morning work is done",
-    okLabel: "Block",
-    check: checkIntention
-  });
-  if (text == null) return;
-
-  intentions[site] = { text, at: Date.now() };
-  // One write, so the background worker sees the site and its intention together.
-  await chrome.storage.sync.set({
-    sites: sites.includes(site) ? sites : [...sites, site].sort(),
-    intentions
-  });
+  if (sites.includes(site)) return flash(`${site} is already blocked`);
+  await chrome.storage.sync.set({ sites: [...sites, site].sort() });
   $("siteInput").value = "";
   render();
 }

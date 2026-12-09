@@ -2,7 +2,7 @@
 
 A Chrome extension that makes site blocks stick but still lets you in when you really need a site.
 
-- **Block sites** with an optional intention ("block until morning work is done").
+- **Block sites** in one step: type the domain and hit Add.
 - **Breathe page** instead of the site, with one line of text: your intention or a saying.
 - **A typed reason gets you in for 5 minutes.** "bored" or "go" won't pass. Every reason is logged.
 - **Timed feeds:** x.com, YouTube, Reddit and other feed sites open on a 5-minute countdown, rest for 30 minutes after, and shut once you hit your daily goal (15 min by default).

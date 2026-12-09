@@ -1,5 +1,8 @@
 # Update log
 
+## 1.5.1 — Dec 9, 2026
+- **Adding a site blocks it right away.** No more typing an intention first. Sites you blocked before keep their intention.
+
 ## 1.5 — Nov 29, 2026
 - **Built-in feed sites.** x.com, linkedin.com, youtube.com, substack.com, tiktok.com, instagram.com, facebook.com and reddit.com are always timed and have no remove button. Only their feed pages use the feed timer, so events, DMs, search and posts never trip it. Sites you add yourself can still be removed.
 - **More feed pages caught.** LinkedIn's /feed/foryou (and any /feed/… tab) and substack.com's home and Notes now count as feed.
