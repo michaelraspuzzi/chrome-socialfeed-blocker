@@ -1,5 +1,8 @@
 # Update log
 
+## 1.6.1 — Dec 13, 2026
+- **Fixed two background errors.** "No tab with id" came from sending a tab that had just closed to the breathe page. "Cannot read … left" came from a pass ending in the same moment its timer ticked. Both are handled now, and getting a pass and closing a tab now wait their turn with the timers.
+
 ## 1.6 — Dec 13, 2026
 - **Meeting mode.** While you're in a Google Meet or Zoom call in a Chrome tab, nothing is blocked or timed. Blocked and feed sites open right away for screen sharing and look-ups, and a violet "call · open" pill shows on them. That time is logged as work, and the call's start and end show in the log. The blocker checks for a call every 30 seconds and whenever you open the breathe page. It only counts once you've actually joined (the Leave button is on screen). Leaving the call puts every block back. The Zoom desktop app doesn't count, only Zoom in the browser.
 - **Getting back in now alternates.** Each time you ask in again today, the next step comes up, and each one earns 5 minutes:

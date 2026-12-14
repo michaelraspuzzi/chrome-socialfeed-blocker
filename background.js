@@ -28,6 +28,9 @@ importScripts("words.js", "shared.js");
 // A feed or work timer left alone for FEED_REST_MINUTES starts fresh next time.
 
 const REST_MS = FEED_REST_MINUTES * 60e3;
+
+// Send a tab somewhere. It may have closed since we looked, which is fine.
+const goTo = (tabId, props) => chrome.tabs.update(tabId, props).catch(() => {});
 const PASS_MS = PASS_MINUTES * 60e3;
 const WORK_MS = WORK_MINUTES * 60e3;
 
@@ -188,14 +191,14 @@ async function checkTab(tabId, url, tab) {
   const blocked = matchSite(url, sites);
   if (blocked) {
     if (await passFor(tabId, blocked)) showBanner(tabId);
-    else chrome.tabs.update(tabId, { url: blockedUrl(blocked, url) });
+    else goTo(tabId, { url: blockedUrl(blocked, url) });
     return;
   }
   const site = matchSite(url, feedSites);
   if (!site) return;
   if (isFeedPage(site, url) && !(await passFor(tabId, site))) {
     const f = await feedSession(site, false);
-    if (f.blocked) return void chrome.tabs.update(tabId, { url: blockedUrl(site, url, f.resting) });
+    if (f.blocked) return void goTo(tabId, { url: blockedUrl(site, url, f.resting) });
   }
   showBanner(tabId);
 }
@@ -207,7 +210,7 @@ async function closeFeed(site, ended) {
   for (const tab of await chrome.tabs.query({})) {
     if (!tab.url || !matchSite(tab.url, [site]) || !isFeedPage(site, tab.url)) continue;
     if ((await passFor(tab.id, site)) || (await isAllowedTab(tab, allowGroup))) continue;
-    chrome.tabs.update(tab.id, { url: blockedUrl(site, tab.url, ended) });
+    goTo(tab.id, { url: blockedUrl(site, tab.url, ended) });
   }
 }
 
@@ -257,6 +260,8 @@ async function tick(tabId, url, title, secs) {
     if (m.mode === "pass") {
       const passes = await getPasses();
       const p = passes[tabId];
+      // The pass ended (tab closed, site blocked) between reading the mode and now.
+      if (!p) return view(tabId, url);
       p.left -= ms;
       p.lastAt = now;
       await chrome.storage.session.set({ passes });
@@ -284,10 +289,10 @@ async function passEnded(tabId, p) {
     const { sites, allowGroup } = await getSettings();
     if (!matchSite(tab.url, [p.site]) || (await isAllowedTab(tab, allowGroup))) return;
     // On a blocked site the time's simply up. On a feed site the normal feed rules take over.
-    if (sites.includes(p.site)) chrome.tabs.update(tabId, { url: blockedUrl(p.site, tab.url, true) });
+    if (sites.includes(p.site)) goTo(tabId, { url: blockedUrl(p.site, tab.url, true) });
     else if (isFeedPage(p.site, tab.url)) {
       const f = await feedSession(p.site, false);
-      if (f.blocked) chrome.tabs.update(tabId, { url: blockedUrl(p.site, tab.url, true) });
+      if (f.blocked) goTo(tabId, { url: blockedUrl(p.site, tab.url, true) });
     }
   } catch {} // tab is gone
 }
@@ -349,7 +354,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tabId = sender.tab?.id;
   if (tabId == null) return;
   if (msg.type === "pass") {
-    grantPass(tabId, msg.site, msg.reason, msg.url, msg.gate).then(reply);
+    queued(() => grantPass(tabId, msg.site, msg.reason, msg.url, msg.gate)).then(reply, () => reply({ ok: false, problem: "try again" }));
     return true;
   }
   // The breathe page asks which rung is next, and whether you're on a call (then it just opens).
@@ -502,7 +507,7 @@ async function sweepTabs() {
   for (const tab of tabs) {
     if (groupIds.has(tab.groupId)) continue;
     const site = tab.url && matchSite(tab.url, sites);
-    if (site && !(await passFor(tab.id, site))) chrome.tabs.update(tab.id, { url: blockedUrl(site, tab.url) });
+    if (site && !(await passFor(tab.id, site))) goTo(tab.id, { url: blockedUrl(site, tab.url) });
   }
 }
 
@@ -552,11 +557,11 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     const { sites, allowGroup } = await getSettings();
     if (await isAllowedTab(tab, allowGroup)) {
       const url = originalUrl(tab.url);
-      if (url) chrome.tabs.update(tabId, { url });
+      if (url) goTo(tabId, { url });
     } else {
       // Dragged out of an allowed group while on a blocked site.
       const site = tab.url && matchSite(tab.url, sites);
-      if (site) chrome.tabs.update(tabId, { url: blockedUrl(site, tab.url) });
+      if (site) goTo(tabId, { url: blockedUrl(site, tab.url) });
     }
   }
 
@@ -568,8 +573,10 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 
 chrome.tabs.onRemoved.addListener(async tabId => {
   if ((await getMeeting())?.tabId === tabId) checkMeeting(true);
-  if (await passFor(tabId)) await endPass(tabId);
-  else syncRules();
+  queued(async () => {
+    if (await passFor(tabId)) await endPass(tabId);
+    else syncRules();
+  });
 });
 
 chrome.tabGroups.onCreated.addListener(async group => {
@@ -591,6 +598,6 @@ chrome.tabGroups.onUpdated.addListener(async group => {
   const tabs = await chrome.tabs.query({ groupId: group.id });
   for (const tab of tabs) {
     const url = originalUrl(tab.url);
-    if (url) chrome.tabs.update(tab.id, { url });
+    if (url) goTo(tab.id, { url });
   }
 });
