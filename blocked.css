@@ -77,13 +77,14 @@ footer {
 .bar { margin-top: 10px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 #fill { height: 100%; width: 0; border-radius: 2px; background: rgba(var(--mint), .7); }
 
+/* 3 s in (blooms), 5 s out (closes): 37.5% of the 8 s breath. INHALE_MS / EXHALE_MS in shared.js. */
 @keyframes bloom {
   0%, 100% { transform: rotate(var(--a)) translateX(0) scale(.4); }
-  50%      { transform: rotate(var(--a)) translateX(var(--spread)) scale(1); }
+  37.5%    { transform: rotate(var(--a)) translateX(var(--spread)) scale(1); }
 }
 @keyframes spin {
   0%, 100% { transform: rotate(-30deg) scale(.9); }
-  50%      { transform: rotate(30deg) scale(1); }
+  37.5%    { transform: rotate(30deg) scale(1); }
 }
 @keyframes rise {
   from { opacity: 0; transform: translateY(6px); }
@@ -164,3 +165,27 @@ footer {
   cursor: pointer;
 }
 #go:disabled { background: rgba(255, 255, 255, .08); color: var(--tertiary); cursor: default; }
+
+/* On a call the button is the way straight in, so it looks like one. */
+.need-it.call { color: rgba(var(--mint), .95); background: rgba(var(--mint), .1); padding: 8px 16px; font-size: 14px; }
+.need-it.call:hover { background: rgba(var(--mint), .18); color: rgba(var(--mint), 1); }
+
+/* ---- The ladder: breathe · why · breathe · #1 thing ---- */
+.ladder { display: flex; gap: 6px; margin: 32px 0 0; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.ladder span { padding: 3px 8px; border-radius: 999px; color: var(--tertiary); background: rgba(255, 255, 255, .04); }
+.ladder span.done { text-decoration: line-through; }
+.ladder span.now { color: #04221b; background: rgba(var(--mint), .85); font-weight: 600; }
+
+.form-title { margin: 0 0 10px; font-size: 14px; color: var(--secondary); }
+.pass-form { margin-top: 20px; }
+
+/* ---- Breathe step ---- */
+.breathe { margin-top: 20px; width: min(420px, calc(100vw - 32px)); animation: rise .4s cubic-bezier(.2, .8, .2, 1); }
+.breath-title { margin: 0 0 14px; font-size: 14px; line-height: 1.4; color: var(--secondary); }
+.dots { display: flex; justify-content: center; gap: 10px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .1); transition: background .4s, transform .4s; }
+.dots i.on { background: rgba(var(--mint), .9); transform: scale(1.15); }
+.meter { margin: 16px auto 0; width: 160px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+#meterFill { height: 100%; width: 0; background: rgba(255, 255, 255, .25); transition: width .08s linear; }
+#meterFill.heard { background: rgba(var(--mint), .85); }
+.breath-status { margin: 12px 0 0; min-height: 18px; font-size: 12px; color: var(--tertiary); }

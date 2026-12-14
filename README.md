@@ -4,7 +4,8 @@ A Chrome extension that makes site blocks stick but still lets you in when you r
 
 - **Block sites** in one step: type the domain and hit Add.
 - **Breathe page** instead of the site, with one line of text: your intention or a saying.
-- **A typed reason gets you in for 5 minutes.** "bored" or "go" won't pass. Every reason is logged.
+- **Getting in takes a step that alternates through the day:** 8 slow breaths the mic has to hear, then a typed reason in real words, then breathe again, then your #1 thing. Each earns 5 minutes, and every step is logged.
+- **Meeting mode:** on a Google Meet or Zoom call in a tab, nothing is blocked, so you can share your screen.
 - **Timed feeds:** x.com, YouTube, Reddit and other feed sites open on a 5-minute countdown, rest for 30 minutes after, and shut once you hit your daily goal (15 min by default).
 - **Only scroll pages count:** the feed timer runs on home feeds, explore, Shorts and Reels. Other pages on those sites (an event, a profile, messages) get a 10-minute **work** timer that never blocks, asks what you're doing when it runs out, and is logged separately.
 - **Timers run only while the tab is on screen.**

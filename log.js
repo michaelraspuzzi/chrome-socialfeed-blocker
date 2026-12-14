@@ -27,7 +27,7 @@ async function render() {
   $("empty").hidden = days.length > 0;
   const week = days.filter(d => d >= dayKey(new Date(Date.now() - 6 * 864e5)));
   const weekMin = week.reduce((n, d) => n + (feedSeconds[d] || 0) / 60, 0);
-  const weekPasses = week.reduce((n, d) => n + byDay[d].length, 0);
+  const weekPasses = week.reduce((n, d) => n + byDay[d].filter(isGate).length, 0);
   const weekWork = week.reduce((n, d) => n + Object.values(workSeconds[d] || {}).reduce((a, b) => a + b, 0) / 60, 0);
   $("summary").textContent = days.length
     ? `Last 7 days: ${weekPasses} reason${weekPasses === 1 ? "" : "s"}, ${formatMinutes(weekMin)} on feeds (goal ${dailyGoal}m a day), ${formatMinutes(weekWork)} of work on feed sites`
@@ -58,10 +58,12 @@ async function render() {
       li.querySelector("time").textContent = fmtTime(e.at);
       li.querySelector(".reason").textContent = e.reason;
       li.querySelector(".meta").textContent = [
-        e.kind === "unblock" ? `Unblocked ${e.site}` : `${PASS_MINUTES} min on ${e.site}`,
+        e.kind === "unblock" ? `Unblocked ${e.site}`
+          : e.kind === "meeting" ? `${e.site} call`
+          : `${PASS_MINUTES} min on ${e.site}` + (e.kind === "breath" ? " · breathed" : e.kind === "goal" ? " · #1 thing" : ""),
         e.intention && `intention: ${e.intention}`
       ].filter(Boolean).join(" · ");
-      if (e.kind === "unblock") li.classList.add("unblock");
+      if (e.kind === "unblock" || e.kind === "meeting") li.classList.add("unblock");
       ol.append(li);
     }
     if (!byDay[day].length) ol.remove();

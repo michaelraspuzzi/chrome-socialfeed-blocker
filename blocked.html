@@ -22,7 +22,16 @@
     <p id="line" class="line"></p>
 
     <button id="needIt" class="need-it" type="button">I need it</button>
+    <!-- Today's ladder: breathe · why · breathe · #1 thing, with the current rung lit. -->
+    <p id="ladder" class="ladder" hidden></p>
+    <div id="breathe" class="breathe" hidden>
+      <p id="breathTitle" class="breath-title"></p>
+      <div id="dots" class="dots"></div>
+      <div class="meter"><div id="meterFill"></div></div>
+      <p id="breathStatus" class="breath-status"></p>
+    </div>
     <form id="passForm" class="pass-form" hidden>
+      <p id="formTitle" class="form-title"></p>
       <textarea id="reason" rows="2" maxlength="400" spellcheck="true" aria-label="Reason"></textarea>
       <div class="pass-row">
         <span id="hint" class="hint"></span>
@@ -36,6 +45,7 @@
     <div class="bar"><div id="fill"></div></div>
   </footer>
 
+  <script src="words.js"></script>
   <script src="shared.js"></script>
   <script src="blocked.js"></script>
 </body>

@@ -1,5 +1,16 @@
 # Update log
 
+## 1.6 — Dec 13, 2026
+- **Meeting mode.** While you're in a Google Meet or Zoom call in a Chrome tab, nothing is blocked or timed. Blocked and feed sites open right away for screen sharing and look-ups, and a violet "call · open" pill shows on them. That time is logged as work, and the call's start and end show in the log. The blocker checks for a call every 30 seconds and whenever you open the breathe page. It only counts once you've actually joined (the Leave button is on screen). Leaving the call puts every block back. The Zoom desktop app doesn't count, only Zoom in the browser.
+- **Getting back in now alternates.** Each time you ask in again today, the next step comes up, and each one earns 5 minutes:
+  1. **Breathe.** 8 slow breaths, 3 in and 5 out with the flower, about a minute. The mic has to hear each out-breath, or that breath doesn't count. Leaving the tab restarts the breath. With no mic, you hold the space bar through each out-breath instead.
+  2. **Why.** Type what you need.
+  3. **Breathe** again.
+  4. **#1 thing.** Type your #1 thing today and your next step on it. After that, it shows on the breathe page.
+  5. Then it goes round again.
+- **Real words only.** Typed reasons have to be mostly real English words, so keyboard mash like "dfdsf dsfds" doesn't pass anymore. Of last week's 238 reasons, every honest sentence still passes and none of the mash does.
+- **Substack only times its feed.** Your publications (Worldwide, Michael's Memos, Hardware Meetup, AI Science Studio, any *.substack.com) and their dashboards are work. So are posts, chat, activity and profiles. The feed timer runs only on substack.com's home, Notes, Explore and leaderboards.
+
 ## 1.5.1 — Dec 9, 2026
 - **Adding a site blocks it right away.** No more typing an intention first. Sites you blocked before keep their intention.
 

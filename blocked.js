@@ -53,17 +53,24 @@ async function tally() {
 tally();
 
 
-// "in" while the flower blooms, "out" while it closes
+// The pacer: "in" for INHALE_MS while the flower blooms, "out" for EXHALE_MS while it closes.
 const cue = document.getElementById("cue");
-let inhaling = true;
+let pacerStart = performance.now();
+const BREATH_CYCLE = INHALE_MS + EXHALE_MS;
+const phaseAt = now => ((now - pacerStart) % BREATH_CYCLE) < INHALE_MS ? "in" : "out";
+// Start a fresh breath now, with the flower in step.
+function restartPacer() {
+  pacerStart = performance.now();
+  for (const el of document.querySelectorAll(".flower, .petal")) for (const a of el.getAnimations()) a.currentTime = 0;
+}
+let shownPhase = "in";
 setInterval(() => {
+  const p = phaseAt(performance.now());
+  if (p === shownPhase) return;
+  shownPhase = p;
   cue.classList.add("fade");
-  setTimeout(() => {
-    inhaling = !inhaling;
-    cue.textContent = inhaling ? "in" : "out";
-    cue.classList.remove("fade");
-  }, 300);
-}, BREATH_MS / 2);
+  setTimeout(() => { cue.textContent = p; cue.classList.remove("fade"); }, 250);
+}, 100);
 
 const params = new URLSearchParams(location.search);
 const SITE = params.get("from") || params.get("seen") || params.get("ended") || "";
@@ -77,12 +84,16 @@ const line = document.getElementById("line");
     await chrome.storage.sync.get(["intentions", "feedSites", "sites"]);
   const intention = intentions[SITE]?.text;
   const { usedMin, goal } = await getFeedToday();
+  const { goalToday } = await chrome.storage.local.get("goalToday");
   if (params.get("ended")) {
     line.textContent = FEED_PATHS[SITE] && !sites.includes(SITE)
       ? `Your ${PASS_MINUTES} feed minutes on ${SITE} are up. Search and other pages still open.`
       : `Your ${PASS_MINUTES} minutes on ${SITE} are up`;
   } else if (allFeedSites(feedSites, sites).includes(SITE) && usedMin >= goal) {
     line.textContent = `That's your ${goal} min of feeds for today`;
+  } else if (goalToday?.day === dayKey()) {
+    line.textContent = `Your #1 thing: ${goalToday.text}`;
+    line.classList.add("intention");
   } else if (intention) {
     line.textContent = intention;
     line.classList.add("intention");
@@ -91,35 +102,70 @@ const line = document.getElementById("line");
   }
 })();
 
-// ---- "I need it": a typed reason buys this tab PASS_MINUTES on this site ----
+// ---- "I need it": today's next rung of the ladder buys this tab PASS_MINUTES on this site ----
+// breathe → type a reason → breathe → type your #1 thing → round again (LADDER in shared.js).
+// On a Meet or Zoom call it just opens.
 let redirectTimer = null;
-const needIt = document.getElementById("needIt");
-const form = document.getElementById("passForm");
-const reason = document.getElementById("reason");
-const hint = document.getElementById("hint");
-const go = document.getElementById("go");
+const $ = id => document.getElementById(id);
+const needIt = $("needIt"), form = $("passForm"), reason = $("reason"), hint = $("hint"), go = $("go");
 let usedToday = [];
+let gate = null;
+let budgetText = "";
 
 if (!SITE) needIt.hidden = true;
-reason.placeholder = `What do you need on ${SITE}?`;
-let budgetText = "";
 go.textContent = `Open for ${PASS_MINUTES} min`;
 
-needIt.onclick = async () => {
-  // Writing a reason means staying here, so stop any auto-redirect.
-  clearTimeout(redirectTimer);
-  document.getElementById("footer").hidden = true;
-  needIt.hidden = true;
-  form.hidden = false;
-  reason.focus();
+const LADDER_NAMES = { breath: "breathe", reason: "why", goal: "#1 thing" };
+function showLadder(step) {
+  const el = $("ladder");
+  el.innerHTML = "";
+  LADDER.forEach((g, i) => {
+    const span = document.createElement("span");
+    span.textContent = LADDER_NAMES[g];
+    span.className = i < step ? "done" : i === step ? "now" : "";
+    el.append(span);
+  });
+  el.hidden = false;
+}
 
-  const { passLog = [] } = await chrome.storage.local.get("passLog");
-  const today = dayKey();
-  usedToday = passLog.filter(e => dayKey(new Date(e.at)) === today).map(e => e.reason);
+// Before the click, find out if you're on a call, so the button can say so.
+let state = null;
+async function loadState() {
+  try { state = await chrome.runtime.sendMessage({ type: "gate" }); } catch { state = null; }
+  if (state?.meeting && SITE) {
+    needIt.textContent = `On a ${state.meeting.app} call · open ${SITE}`;
+    needIt.classList.add("call");
+  }
+  return state;
+}
+loadState();
+
+needIt.onclick = async () => {
+  // Getting in means staying here, so stop any auto-redirect.
+  clearTimeout(redirectTimer);
+  $("footer").hidden = true;
+  const s = await loadState();
+  if (s?.meeting) return location.replace(ORIGINAL);
+  if (!s) return;
+  needIt.hidden = true;
+  gate = s.gate;
+  usedToday = s.used || [];
+  showLadder(s.step);
 
   const { usedMin, goal } = await getFeedToday();
   budgetText = usedMin < goal ? `${Math.floor(usedMin)} of ${goal} min used today` : `${formatMinutes(usedMin - goal)} over today's ${goal} min`;
+
+  if (gate === "breath") return runBreath();
+  form.hidden = false;
+  if (gate === "goal") {
+    $("formTitle").textContent = "What's your #1 thing today, and your next step on it?";
+    reason.placeholder = "e.g. finish the Q4 review: write the summary slide";
+  } else {
+    $("formTitle").textContent = `What do you need on ${SITE}?`;
+    reason.placeholder = "e.g. replying to Ahsan's DM about the hackathon judges";
+  }
   hint.classList.toggle("over", usedMin >= goal);
+  reason.focus();
   update();
 };
 
@@ -134,18 +180,139 @@ reason.onkeydown = e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
 };
 
+async function openSite(text) {
+  const res = await chrome.runtime.sendMessage({ type: "pass", site: SITE, reason: text, url: ORIGINAL, gate });
+  if (res?.gate) return location.reload(); // another tab used this rung meanwhile
+  if (res?.ok) location.replace(ORIGINAL);
+  return res;
+}
+
 form.onsubmit = async e => {
   e.preventDefault();
   if (go.disabled) return;
   go.disabled = true;
-  const res = await chrome.runtime.sendMessage({ type: "pass", site: SITE, reason: reason.value, url: ORIGINAL });
-  if (!res?.ok) {
-    hint.textContent = res?.problem || "Couldn't open it, try again";
+  const res = await openSite(reason.value);
+  if (res && !res.ok) {
+    hint.textContent = res.problem || "Couldn't open it, try again";
     go.disabled = false;
-    return;
   }
-  location.replace(ORIGINAL);
 };
+
+// ---- Breathe: BREATHS_NEEDED slow breaths, 3 in and 5 out, with each out-breath heard ----
+// The mic listens for the rush of air on the out-breath: louder than the room, and louder than
+// the in-breath before it. No mic (or it's refused): hold the space bar through each out-breath.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const median = xs => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] || 0;
+const mean = xs => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
+
+async function listen() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    const ac = new AudioContext();
+    const hp = ac.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 200; // drop hum and rumble; breath noise sits above this
+    const an = ac.createAnalyser();
+    an.fftSize = 2048;
+    ac.createMediaStreamSource(stream).connect(hp);
+    hp.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    return {
+      method: "mic",
+      level() {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += v * v;
+        return Math.sqrt(sum / buf.length);
+      },
+      stop() { stream.getTracks().forEach(t => t.stop()); ac.close(); }
+    };
+  } catch {
+    let down = false;
+    const key = e => { if (e.code === "Space") { e.preventDefault(); down = e.type === "keydown"; } };
+    addEventListener("keydown", key);
+    addEventListener("keyup", key);
+    return {
+      method: "space",
+      level: () => (down ? 1 : 0),
+      stop() { removeEventListener("keydown", key); removeEventListener("keyup", key); }
+    };
+  }
+}
+
+async function runBreath() {
+  const box = $("breathe"), dots = $("dots"), status = $("breathStatus"), meter = $("meterFill");
+  box.hidden = false;
+  dots.innerHTML = "<i></i>".repeat(BREATHS_NEEDED);
+  const say = t => { status.textContent = t; };
+  say("Allow the microphone so it can hear you breathe out");
+
+  const mic = await listen();
+  $("breathTitle").textContent = mic.method === "mic"
+    ? `${BREATHS_NEEDED} slow breaths: in for 3, out for 5 through your mouth, toward the mic`
+    : `No mic, so hold the space bar while you breathe out (5), let go while you breathe in (3)`;
+
+  let floor = 0;
+  if (mic.method === "mic") {
+    say("Quiet for a moment while it listens to the room…");
+    const xs = [];
+    for (const end = performance.now() + 1500; performance.now() < end; await sleep(50)) xs.push(mic.level());
+    floor = median(xs);
+  }
+  const threshold = () => Math.max(floor * 2.2, floor + 0.002);
+  say("Breathe in with the flower");
+  restartPacer();
+
+  let done = 0, cycle = -1, ins = [], outs = [];
+  while (done < BREATHS_NEEDED) {
+    await sleep(50);
+    if (document.hidden) {
+      // Leaving the page doesn't count as breathing: that breath starts over.
+      cycle = -2;
+      continue;
+    }
+    if (cycle === -2) { restartPacer(); cycle = -1; say("Welcome back. Breathe in with the flower"); }
+
+    const t = performance.now() - pacerStart;
+    const c = Math.floor(t / BREATH_CYCLE);
+    if (c !== cycle) {
+      if (cycle >= 0) {
+        let ok;
+        if (mic.method === "mic") {
+          const thr = threshold();
+          const heard = outs.filter(v => v > thr).length / (outs.length || 1);
+          ok = heard >= 0.3 && mean(outs) > mean(ins) * 1.3;
+          // Follow the room if it gets quieter or louder, using its quietest moments.
+          floor = 0.7 * floor + 0.3 * Math.min(median(ins), median(outs));
+          console.debug("breath", { heard: heard.toFixed(2), in: mean(ins).toFixed(4), out: mean(outs).toFixed(4), thr: thr.toFixed(4), ok });
+        } else {
+          ok = mean(outs) >= 0.75 && mean(ins) <= 0.25;
+        }
+        if (ok) {
+          done++;
+          dots.children[done - 1].className = "on";
+          say(done < BREATHS_NEEDED ? `${done} of ${BREATHS_NEEDED}` : "Opening…");
+        } else {
+          say(mic.method === "mic"
+            ? "Didn't hear that one. Breathe out through your mouth, toward the mic"
+            : "Hold space for the whole out-breath, and let go on the in-breath");
+        }
+      }
+      cycle = c;
+      ins = [];
+      outs = [];
+    }
+    const v = mic.level();
+    ((t % BREATH_CYCLE) < INHALE_MS ? ins : outs).push(v);
+    meter.style.width = Math.min(100, mic.method === "mic" ? (v / (threshold() * 2)) * 100 : v * 100) + "%";
+    meter.classList.toggle("heard", mic.method === "mic" ? v > threshold() : v > 0);
+  }
+  mic.stop();
+  const res = await openSite(mic.method);
+  if (res && !res.ok) say(res.problem || "Couldn't open it, try again");
+}
 
 chrome.storage.sync.get("redirect", ({ redirect = "" }) => {
   if (!redirect) return; // no redirect set: stay here and breathe

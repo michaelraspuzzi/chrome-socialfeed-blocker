@@ -21,8 +21,9 @@ const FEED_SHOW_AT_MINUTES = 2;
 const FEED_PATHS = {
   // /feed and /feed/foryou, /feed/following… but not /feed/update/<post> (a single post).
   "linkedin.com": [/^\/$/, /^\/feed(\/[^/]+)?\/?$/],
-  // substack.com's own home and Notes. Posts (on *.substack.com or substack.com/@…) are work.
-  "substack.com": [/^\/$/, /^\/home\/?$/, /^\/notes\/?$/],
+  // substack.com's reader: home, Notes, Explore, leaderboards. Everything else is work: every
+  // publication (yours.substack.com, its /publish dashboard), posts, chat, activity, profiles.
+  "substack.com": [/^\/$/, /^\/home\/?$/, /^\/notes\/?$/, /^\/explore(\/|$)/, /^\/leaderboard(\/|$)/, /^\/browse(\/|$)/],
   "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/],
   "youtube.com": [/^\/$/, /^\/shorts(\/|$)/, /^\/feed(\/|$)/],
   "instagram.com": [/^\/$/, /^\/explore(\/|$)/, /^\/reels?(\/|$)/, /^\/stories(\/|$)/],
@@ -37,11 +38,33 @@ function allFeedSites(stored = [], blocked = []) {
 }
 const isBuiltInFeed = site => site in FEED_PATHS;
 
+// Sites whose feed lives on the main host only. A subdomain there (a Substack publication) is work.
+const FEED_HOSTS = { "substack.com": ["substack.com", "www.substack.com"] };
+
 function isFeedPage(site, url) {
   const rules = FEED_PATHS[site];
   if (!rules) return true;
-  try { return rules.some(r => r.test(new URL(url).pathname)); } catch { return true; }
+  try {
+    const u = new URL(url);
+    if (FEED_HOSTS[site] && !FEED_HOSTS[site].includes(u.hostname.toLowerCase())) return false;
+    return rules.some(r => r.test(u.pathname));
+  } catch { return true; }
 }
+
+// ---- Getting back in: a ladder that alternates through the day ----
+// Each time you ask in again today, the next step comes up: breathe, type a reason, breathe,
+// type your #1 thing, then round again. Each step earns PASS_MINUTES.
+const LADDER = ["breath", "reason", "breath", "goal"];
+const BREATHS_NEEDED = 8;
+const INHALE_MS = 3000, EXHALE_MS = 5000; // matches --breath and the bloom keyframes in blocked.css
+
+const isGate = e => !e.kind || e.kind === "breath" || e.kind === "reason" || e.kind === "goal";
+const todaysEntries = (passLog, day = dayKey()) => passLog.filter(e => dayKey(new Date(e.at)) === day);
+function nextGate(passLog) {
+  return LADDER[todaysEntries(passLog).filter(isGate).length % LADDER.length];
+}
+// Typed text used today, so the same reason can't be pasted twice.
+const typedToday = passLog => todaysEntries(passLog).filter(e => !e.kind || e.kind === "reason" || e.kind === "goal" || e.kind === "unblock").map(e => e.reason);
 
 // Local calendar day, so "today" rolls over at midnight where you are, not in UTC.
 function dayKey(d = new Date()) {
@@ -58,15 +81,31 @@ const FILLER = new Set(`
   minute minutes min mins sec second bit while real quick only one more few
 `.split(/\s+/).filter(Boolean));
 
+// Is this an English word? Uses WORDS from words.js when the page loaded it, and undoes common
+// endings ("meetings", "reviewed", "sharing") since the list mostly has base forms.
+function isRealWord(w) {
+  if (typeof WORDS === "undefined") return true;
+  w = w.split(/['’]/)[0];
+  if (!w || /^\d+$/.test(w) || WORDS.has(w)) return true;
+  const ends = [["ies", "y"], ["es", ""], ["s", ""], ["ed", ""], ["ed", "e"], ["ing", ""], ["ing", "e"], ["ly", ""], ["er", ""], ["ers", ""], ["est", ""], ["d", ""]];
+  return ends.some(([end, add]) => {
+    if (!w.endsWith(end) || w.length < end.length + 3) return false;
+    const base = w.slice(0, -end.length) + add;
+    return WORDS.has(base) || (/([b-df-hj-np-tv-z])\1$/.test(base) && WORDS.has(base.slice(0, -1)));
+  });
+}
+
 // Returns { ok, problem, meaningful } for a typed reason. `usedToday` is today's earlier reasons.
 function checkReason(text, usedToday = []) {
   const clean = text.trim().replace(/\s+/g, " ");
   const words = clean.toLowerCase().match(/[a-z0-9'’]+/g) || [];
-  const meaningful = new Set(words.filter(w => w.length >= 3 && !FILLER.has(w) && !/(.)\1{3,}/.test(w)));
+  const real = words.filter(isRealWord);
+  const meaningful = new Set(real.filter(w => w.length >= 3 && !FILLER.has(w) && !/(.)\1{3,}/.test(w)));
   const norm = s => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
   let problem = "";
   if (words.length < 6) problem = `${6 - words.length} more word${words.length === 5 ? "" : "s"}`;
+  else if (real.length < words.length * 0.75) problem = "real words please, that reads like random letters";
   else if (meaningful.size < 3) problem = "say what you'll actually do there (who, what, why)";
   else if (clean.length < 30) problem = "a little more detail";
   else if (usedToday.some(r => norm(r) === norm(clean))) problem = "you used that reason already today, what's different this time?";

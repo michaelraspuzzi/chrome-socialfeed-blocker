@@ -7,6 +7,8 @@
 //                hopping in to check DMs stays out of the way but getting stuck scrolling doesn't.
 //                At 0:00 the worker sends the tab to the breathe page.
 //   pass         teal ring, 5:00 → 0:00 from a typed reason, shown the whole time
+//   meeting      you're on a Meet or Zoom call: nothing is timed, the violet pill says "on call"
+//                and the time is logged as work
 //   work         violet ring, 10:00 → 0:00, then amber overtime (+1:23) and a box asking what
 //                you're doing there. Answering starts a fresh 10 minutes. Never blocks.
 (() => {
@@ -116,8 +118,9 @@
 
   function render() {
     if (!info) return;
-    const work = info.mode === "work";
-    const over = work && info.left <= 0;
+    const meeting = info.mode === "meeting";
+    const work = info.mode === "work" || meeting;
+    const over = info.mode === "work" && info.left <= 0;
     const color = over ? AMBER : work ? VIOLET : TEAL;
     const left = Math.max(0, Math.min(1, info.left / info.total));
 
@@ -133,8 +136,9 @@
     wrap.classList.toggle("quiet", quiet);
     wrap.style.setProperty("--t", color);
     ring.style.strokeDashoffset = over ? 0 : C * (1 - left);
-    $(".time").textContent = over ? "+" + clock(info.left) : clock(Math.max(0, info.left) + 999);
-    $(".tag").textContent = over ? "work · over" : "work";
+    $(".time").textContent = meeting ? "call" : over ? "+" + clock(info.left) : clock(Math.max(0, info.left) + 999);
+    $(".tag").textContent = meeting ? "open" : over ? "work · over" : "work";
+    if (meeting) { ring.style.strokeDashoffset = 0; $(".fill").style.width = "0%"; }
     $(".fill").style.width = (1 - left) * 100 + "%";
 
     // Under the time: what you said you're doing (work), your reason or intention (feed), else today's minutes.
@@ -214,7 +218,7 @@
     }
     render();
     // Report every 5 seconds, and right away when a feed countdown hits zero.
-    if (++n % 5 === 0 || (info && info.mode !== "work" && info.left <= 0 && pending)) sync();
+    if (++n % 5 === 0 || (info && info.mode !== "work" && info.mode !== "meeting" && info.left <= 0 && pending)) sync();
   }, 1000);
 
   // ---- "What are you doing here?" ----

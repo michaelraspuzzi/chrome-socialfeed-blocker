@@ -10,7 +10,7 @@
 
 const DEFAULT_ALLOW_GROUP = "Claude";
 
-importScripts("shared.js");
+importScripts("words.js", "shared.js");
 
 // ---- Timers ----
 // Every timer runs only while its page is on screen: the banner in the tab reports the seconds
@@ -46,18 +46,27 @@ async function passFor(tabId, site) {
   return p && (!site || p.site === site) ? p : null;
 }
 
-async function grantPass(tabId, site, reason, url) {
+// One rung of the ladder (see LADDER in shared.js) buys this tab PASS_MINUTES on the site.
+// `gate` is the rung the page showed; it has to be today's next one.
+async function grantPass(tabId, site, text, url, gate) {
   const { intentions = {} } = await chrome.storage.sync.get("intentions");
   const { passLog = [] } = await chrome.storage.local.get("passLog");
-  const today = dayKey();
-  const usedToday = passLog.filter(e => dayKey(new Date(e.at)) === today).map(e => e.reason);
-  const check = checkReason(reason, usedToday);
-  if (!check.ok) return { ok: false, problem: check.problem };
+  const expected = nextGate(passLog);
+  if (gate !== expected) return { ok: false, problem: "Reload this page and try again", gate: expected };
+
+  let clean;
+  if (gate === "breath") {
+    clean = `${BREATHS_NEEDED} slow breaths` + (text === "space" ? " (space bar)" : " (mic)");
+  } else {
+    const check = checkReason(String(text || ""), typedToday(passLog));
+    if (!check.ok) return { ok: false, problem: check.problem };
+    clean = text.trim().replace(/\s+/g, " ");
+    if (gate === "goal") await chrome.storage.local.set({ goalToday: { day: dayKey(), text: clean } });
+  }
 
   const { usedMin, goal } = await getFeedToday();
   const cutoff = Date.now() - LOG_KEEP_DAYS * 864e5;
-  const clean = reason.trim().replace(/\s+/g, " ");
-  passLog.push({ at: Date.now(), site, url, reason: clean, intention: intentions[site]?.text || "", usedMinBefore: Math.round(usedMin), goal });
+  passLog.push({ at: Date.now(), kind: gate, site, url, reason: clean, intention: intentions[site]?.text || "", usedMinBefore: Math.round(usedMin), goal });
   await chrome.storage.local.set({ passLog: passLog.filter(e => e.at >= cutoff) });
 
   const passes = await getPasses();
@@ -97,9 +106,67 @@ function freshWork(w, now) {
   return w && now - w.lastAt <= REST_MS ? w : { left: WORK_MS, total: WORK_MS, lastAt: now, note: "" };
 }
 
-// What a tab on this url is timing: { mode: "pass" | "feed" | "work", site }, or null.
+// ---- Meeting mode ----
+// While you're in a Google Meet or Zoom call in a browser tab, nothing is blocked or timed: blocked
+// and feed sites open straight away (to share your screen, look something up) and their time is
+// logged as work. Leaving the call puts every block back.
+const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/;
+const ZOOM_RE = /^https:\/\/([\w-]+\.)?zoom\.us\/(wc|j|s)\//;
+
+// Runs inside the call tab. The leave button only exists once you've joined, so a tab sitting on
+// the join screen doesn't count.
+function inCallProbe() {
+  return !!document.querySelector('[aria-label*="Leave call" i], [aria-label="Leave" i], [aria-label*="Leave meeting" i], .footer__leave-btn');
+}
+
+async function findCall() {
+  const tabs = await chrome.tabs.query({ url: ["https://meet.google.com/*", "https://*.zoom.us/*", "https://zoom.us/*"] });
+  for (const tab of tabs) {
+    if (tab.discarded || !(MEET_RE.test(tab.url) || ZOOM_RE.test(tab.url))) continue;
+    try {
+      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: inCallProbe });
+      if (result) return { tabId: tab.id, app: /zoom\.us/.test(tab.url) ? "Zoom" : "Google Meet" };
+    } catch {}
+  }
+  return null;
+}
+
+async function getMeeting() {
+  const { meeting = null } = await chrome.storage.session.get("meeting");
+  return meeting;
+}
+
+// Look for a call now. When one starts or ends, rebuild the blocks and log it.
+let lastCallCheck = 0, callCheck = null;
+function checkMeeting(force) {
+  if (!force && Date.now() - lastCallCheck < 5000 && callCheck) return callCheck;
+  lastCallCheck = Date.now();
+  callCheck = (async () => {
+    const was = await getMeeting();
+    const call = await findCall();
+    if (!!was === !!call) return was;
+    const meeting = call ? { ...call, since: Date.now() } : null;
+    await chrome.storage.session.set({ meeting });
+    const { passLog = [] } = await chrome.storage.local.get("passLog");
+    if (meeting) passLog.push({ at: Date.now(), kind: "meeting", site: meeting.app, url: "", reason: `On a ${meeting.app} call: sites open` });
+    else passLog.push({ at: Date.now(), kind: "meeting", site: was.app, url: "", reason: `Call ended after ${formatMinutes((Date.now() - was.since) / 60e3)}: blocks back on` });
+    await chrome.storage.local.set({ passLog });
+    await refresh();
+    return meeting;
+  })();
+  return callCheck;
+}
+
+chrome.alarms.onAlarm.addListener(a => { if (a.name === "meeting") checkMeeting(true); });
+const watchCalls = () => chrome.alarms.create("meeting", { periodInMinutes: 0.5 });
+
+// What a tab on this url is timing: { mode: "pass" | "feed" | "work" | "meeting", site }, or null.
 async function modeFor(tabId, url) {
   const { sites, feedSites } = await getSettings();
+  if (await getMeeting()) {
+    const site = matchSite(url, sites) || matchSite(url, feedSites);
+    return site ? { mode: "meeting", site } : null;
+  }
   const blocked = matchSite(url, sites);
   if (blocked) return (await passFor(tabId, blocked)) ? { mode: "pass", site: blocked } : null;
   const site = matchSite(url, feedSites);
@@ -113,6 +180,11 @@ async function modeFor(tabId, url) {
 async function checkTab(tabId, url, tab) {
   const { sites, feedSites, allowGroup } = await getSettings();
   if (await isAllowedTab(tab, allowGroup)) return;
+  if (MEET_RE.test(url) || ZOOM_RE.test(url)) checkMeeting(true);
+  if (await getMeeting()) {
+    if (matchSite(url, sites) || matchSite(url, feedSites)) showBanner(tabId);
+    return;
+  }
   const blocked = matchSite(url, sites);
   if (blocked) {
     if (await passFor(tabId, blocked)) showBanner(tabId);
@@ -171,7 +243,9 @@ async function tick(tabId, url, title, secs) {
   if (!m) return null;
   const now = Date.now(), ms = secs * 1000;
 
-  if (m.mode === "work") {
+  if (m.mode === "meeting") {
+    if (secs) await logWork(m.site, url, title, secs);
+  } else if (m.mode === "work") {
     const { workSessions = {} } = await chrome.storage.session.get("workSessions");
     const w = workSessions[m.site] = freshWork(workSessions[m.site], now);
     w.left -= ms;
@@ -225,6 +299,12 @@ async function view(tabId, url) {
   const intention = intentions[m.site]?.text || "";
   const base = { ...m, ...(await getFeedToday()) };
 
+  if (m.mode === "meeting") {
+    const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
+    const meeting = await getMeeting();
+    return { ...base, left: 1, total: 1, note: `open while you're on ${meeting?.app || "a call"}`, workMin: (workSeconds[dayKey()]?.[m.site] || 0) / 60 };
+  }
+
   if (m.mode === "work") {
     const { workSessions = {} } = await chrome.storage.session.get("workSessions");
     const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
@@ -269,7 +349,16 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tabId = sender.tab?.id;
   if (tabId == null) return;
   if (msg.type === "pass") {
-    grantPass(tabId, msg.site, msg.reason, msg.url).then(reply);
+    grantPass(tabId, msg.site, msg.reason, msg.url, msg.gate).then(reply);
+    return true;
+  }
+  // The breathe page asks which rung is next, and whether you're on a call (then it just opens).
+  if (msg.type === "gate") {
+    (async () => {
+      const meeting = await checkMeeting(true);
+      const { passLog = [] } = await chrome.storage.local.get("passLog");
+      return { gate: nextGate(passLog), step: todaysEntries(passLog).filter(isGate).length % LADDER.length, meeting, used: typedToday(passLog) };
+    })().then(reply, () => reply(null));
     return true;
   }
   if (msg.type === "timer") {
@@ -372,11 +461,13 @@ async function rebuildRules() {
   const groupIds = await allowedGroupIds(allowGroup);
   const tabs = groupIds.size ? await chrome.tabs.query({}) : [];
   const passTabIds = Object.keys(await getPasses()).map(Number);
+  const onCall = !!(await getMeeting());
   const excludedTabIds = [...new Set([...tabs.filter(t => groupIds.has(t.groupId)).map(t => t.id), ...passTabIds])];
 
   // Always land on the breathing screen first; it forwards to the redirect (if any).
   // \0 is the full original URL, stashed in the hash.
-  const addRules = sites.map((site, i) => ({
+  // On a call nothing is blocked, so there are no rules at all.
+  const addRules = onCall ? [] : sites.map((site, i) => ({
     id: i + 1,
     priority: 1,
     action: { type: "redirect", redirect: { regexSubstitution: blockedUrl(site, "\\0") } },
@@ -405,7 +496,7 @@ async function rebuildRules() {
 // Send every open tab that's on a blocked site to the breathing screen.
 async function sweepTabs() {
   const { sites, allowGroup } = await getSettings();
-  if (!sites.length) return;
+  if (!sites.length || (await getMeeting())) return;
   const groupIds = await allowedGroupIds(allowGroup);
   const tabs = await chrome.tabs.query({});
   for (const tab of tabs) {
@@ -432,8 +523,8 @@ function originalUrl(tabUrl) {
   return /^https?:\/\//.test(url) ? url : null;
 }
 
-chrome.runtime.onInstalled.addListener(refresh);
-chrome.runtime.onStartup.addListener(refresh);
+chrome.runtime.onInstalled.addListener(() => { watchCalls(); refresh(); checkMeeting(true); });
+chrome.runtime.onStartup.addListener(() => { watchCalls(); refresh(); checkMeeting(true); });
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== "sync") return;
   // Blocking a site you're on mid-timer: end every pass on it so the block takes over now.
@@ -476,6 +567,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 });
 
 chrome.tabs.onRemoved.addListener(async tabId => {
+  if ((await getMeeting())?.tabId === tabId) checkMeeting(true);
   if (await passFor(tabId)) await endPass(tabId);
   else syncRules();
 });
