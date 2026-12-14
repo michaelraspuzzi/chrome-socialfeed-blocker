@@ -39,7 +39,11 @@
         transition: opacity .3s;
       }
       .pill:hover { opacity: .35; }
-      .compact .pill { padding-right: 6px; }
+      /* Minimized: a small ring tucked into the corner, clear of the site's own buttons. */
+      .compact .pill { top: 2px; right: 2px; padding: 2px; gap: 0; background: rgba(20, 20, 22, .55); box-shadow: none; }
+      .compact svg { width: 14px; height: 14px; }
+      .compact .label { display: none; }
+      .compact .track { height: 2px; }
       svg { width: 36px; height: 36px; flex: none; transform: rotate(-90deg); }
       .ring-bg { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 3.5; }
       .ring { fill: none; stroke: var(--t); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke .4s; }
@@ -109,7 +113,15 @@
   let wasQuiet = false;
   const SHOW_AT = 2 * 60e3; // FEED_SHOW_AT_MINUTES in shared.js (banner.js runs without it)
 
-  $(".pill").onclick = () => wrap.classList.toggle("compact");
+  // Click to minimize to a small corner dot, click the dot to bring it back. Remembered on every site.
+  let small = false;
+  const setSmall = v => { small = v; wrap.classList.toggle("compact", v); };
+  chrome.storage.local.get("widgetSmall").then(r => setSmall(!!r.widgetSmall)).catch(() => {});
+  $(".pill").onclick = () => {
+    setSmall(!small);
+    chrome.storage.local.set({ widgetSmall: small }).catch(() => {});
+    render();
+  };
 
   const clock = ms => {
     const s = Math.floor(Math.abs(ms) / 1000);
@@ -128,7 +140,7 @@
     // Feed time stays out of sight until the last FEED_SHOW_AT_MINUTES, then pops up.
     const quiet = info.mode === "feed" && info.left > SHOW_AT;
     if (wasQuiet && !quiet) {
-      wrap.classList.remove("compact");
+      if (!small) wrap.classList.remove("compact");
       wrap.classList.add("popped");
       setTimeout(() => wrap.classList.remove("popped"), 4000);
     }
@@ -148,12 +160,12 @@
     const today = $(".today");
     today.textContent = info.note || mins;
     today.classList.toggle("note", !!info.note);
-    $(".pill").title = (info.note ? mins + "\n" : "") + "Click to shrink";
+    $(".pill").title = (info.note ? mins + "\n" : "") + (small ? "Click to show the timer" : "Click to make it small");
     // The last minute of feed time: open the widget up and say what's about to happen.
     const ending = !work && info.left <= 60e3;
     wrap.classList.toggle("ending", ending);
     if (ending || (info.mode === "feed" && !quiet)) {
-      if (ending) wrap.classList.remove("compact");
+      if (ending && !small) wrap.classList.remove("compact");
       today.textContent = info.mode === "pass" ? `${info.site} closes at 0:00` : `feed closes at 0:00 · other pages stay open`;
       today.classList.remove("note");
     }

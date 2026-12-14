@@ -1,5 +1,8 @@
 # Update log
 
+## 1.6.2 — Dec 13, 2026
+- **Minimizing the widget makes it a tiny ring in the corner.** Click the widget and it shrinks to a 14px ring at the very top right, out of the way of YouTube's Create, bell and account buttons. Click the ring to bring the timer back. It stays small on every site until you click it again, and it pulses there instead of growing when time runs low.
+
 ## 1.6.1 — Dec 13, 2026
 - **Fixed two background errors.** "No tab with id" came from sending a tab that had just closed to the breathe page. "Cannot read … left" came from a pass ending in the same moment its timer ticked. Both are handled now, and getting a pass and closing a tab now wait their turn with the timers.
 
