@@ -38,6 +38,7 @@ const FEED_PATHS = {
 // with a choice: Write (a quiet composer that posts through X), Breathe, or Ask Claude. There's
 // no pass into the feed. Every other page (a post, a profile, your notifications) opens normally
 // on the work timer. (writer.js lets X's sign-in and its own composer through.)
+const WRITE_ONLY_SITES = ["x.com"];
 const isWritePage = (site, url) => WRITE_ONLY_SITES.includes(site) && isFeedPage(site, url);
 
 // Sites where the breathe page (and X's chooser) offer "Ask Claude": it opens Claude Code in a
