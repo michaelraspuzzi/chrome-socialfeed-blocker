@@ -111,8 +111,7 @@ let usedToday = [];
 let gate = null;
 let budgetText = "";
 
-// No way in to a system-blocked site: it won't load on this Mac anyway.
-if (!SITE || SYSTEM_BLOCKED.includes(SITE)) needIt.hidden = true;
+if (!SITE) needIt.hidden = true;
 go.textContent = `Open for ${PASS_MINUTES} min`;
 
 const LADDER_NAMES = { breath: "breathe", reason: "why", goal: "#1 thing" };

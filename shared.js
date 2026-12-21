@@ -38,15 +38,10 @@ const FEED_PATHS = {
 const WRITE_ONLY_SITES = ["x.com"];
 const isWritePage = site => WRITE_ONLY_SITES.includes(site);
 
-// Blocked for the whole Mac in /etc/hosts (the "# block-x" lines), so they can't load anywhere.
-// In Chrome they always go to the breathe page, even on a call, with no way in from there.
-// To let them back in, remove them here and delete those lines from /etc/hosts.
-const SYSTEM_BLOCKED = ["x.com", "twitter.com"];
-
 // Built-in feed sites plus the ones you added, minus anything on the block list (blocking wins).
 function allFeedSites(stored = [], blocked = []) {
   return [...new Set([...Object.keys(FEED_PATHS), ...stored])]
-    .filter(s => !blocked.includes(s) && !SYSTEM_BLOCKED.includes(s)).sort();
+    .filter(s => !blocked.includes(s)).sort();
 }
 const isBuiltInFeed = site => site in FEED_PATHS;
 

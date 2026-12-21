@@ -1,12 +1,13 @@
 # Update log
 
 ## 1.7 (write-only branch) — Dec 21, 2026
-- **x.com is write-only.** Home and Explore no longer show a feed. They open the **Writer** instead: a quiet page with one box, "What's on your mind today?", and nothing to scroll.
+- **x.com is write-only.** Every x.com page opens the **Writer**: a quiet page with one box, "What's on your mind today?", and nothing to scroll. No feed, profiles or DMs, and no breathe page or passes, even if x.com is on your block list. Only X's sign-in pages show through.
   - **Post** (or ⌘↵) sends through X's own composer, so it's a normal post. Photos, GIFs, polls and scheduling open X's full composer with your text already in it.
   - **Drafts** save with the button or ⌘S, and what you're typing is kept if you close the tab.
-  - **My posts** lists what you sent from the Writer. Click one to find it on X.
+  - **My posts** lists what you sent from the Writer. Click one to copy it.
   - **Background** lets you pick your own picture (Shift-click for the default night scene).
-  - **Read the feed** goes to the breathe page, which still earns 5 minutes of the real feed.
+  - Time in the Writer is logged as work, and the widget shows a violet "writing" pill.
+- **The Mac-wide x.com block is gone from the extension.** x.com no longer goes to the breathe page. Remove the `# block-x` lines from /etc/hosts too, or x.com won't load at all.
 - **Breathing is easier: 5 breaths, and any sound counts.** An out-breath passes if the mic hears anything above the room's noise, even briefly. No more blowing at the mic. With no mic, tap space during each out-breath.
 - **Meeting mode is gone.** Being on a Google Meet or Zoom call no longer opens blocked or feed sites.
 

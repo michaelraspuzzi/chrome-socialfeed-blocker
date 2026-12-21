@@ -337,10 +337,9 @@ async function showWriter(tabId) {
 async function getSettings() {
   const { sites: stored = [], redirect = "", allowGroup = DEFAULT_ALLOW_GROUP, feedSites = DEFAULT_FEED_SITES } =
     await chrome.storage.sync.get(["sites", "redirect", "allowGroup", "feedSites"]);
-  let sites = [...new Set([...stored, ...SYSTEM_BLOCKED])];
   // A blocked site is fully blocked, so it never also counts as a timed feed site.
   // A write-only site is never blocked: it always opens the writer.
-  sites = sites.filter(s => !WRITE_ONLY_SITES.includes(s));
+  const sites = stored.filter(s => !WRITE_ONLY_SITES.includes(s));
   return { sites, redirect, allowGroup: allowGroup.trim().toLowerCase(), feedSites: allFeedSites(feedSites, sites) };
 }
 
@@ -424,24 +423,18 @@ async function rebuildRules() {
 
   // Always land on the breathing screen first; it forwards to the redirect (if any).
   // \0 is the full original URL, stashed in the hash.
-  // System-blocked sites (SYSTEM_BLOCKED) can't load anyway, so they keep their rule
-  // and in every tab: the breathe page beats a "site can't be reached" error.
-  const ruled = sites;
-  const addRules = ruled.map((site, i) => {
-    const always = SYSTEM_BLOCKED.includes(site);
-    return {
-      id: i + 1,
-      priority: 1,
-      action: { type: "redirect", redirect: { regexSubstitution: blockedUrl(site, "\\0") } },
-      // requestDomains matches the domain and all its subdomains
-      condition: {
-        requestDomains: [site],
-        regexFilter: "^.+$",
-        resourceTypes: ["main_frame"],
-        ...(!always && excludedTabIds.length && { excludedTabIds })
-      }
-    };
-  });
+  const addRules = sites.map((site, i) => ({
+    id: i + 1,
+    priority: 1,
+    action: { type: "redirect", redirect: { regexSubstitution: blockedUrl(site, "\\0") } },
+    // requestDomains matches the domain and all its subdomains
+    condition: {
+      requestDomains: [site],
+      regexFilter: "^.+$",
+      resourceTypes: ["main_frame"],
+      ...(excludedTabIds.length && { excludedTabIds })
+    }
+  }));
 
   // Versions before 1.0.5 used dynamic rules, which can't exclude tabs. Clear them out.
   const dynamic = await chrome.declarativeNetRequest.getDynamicRules();
