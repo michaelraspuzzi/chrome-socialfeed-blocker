@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Site Blocker",
-  "version": "1.6.2",
-  "version_name": "1.6",
+  "version": "1.7.0",
+  "version_name": "1.7 write-only",
   "description": "Block distracting sites and optionally redirect them somewhere useful.",
   "permissions": [
     "declarativeNetRequest",

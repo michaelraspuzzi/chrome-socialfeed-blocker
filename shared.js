@@ -32,6 +32,12 @@ const FEED_PATHS = {
   "tiktok.com": [/^\/$/, /^\/(foryou|following|friends|explore|live)(\/|$)/]
 };
 
+// Write-only sites: their feed pages (FEED_PATHS) never show the feed. writer.js covers them with
+// a quiet page that only lets you write and post. The time there is logged as work.
+// A pass from the breathe page still opens the real feed for PASS_MINUTES.
+const WRITE_ONLY_SITES = ["x.com"];
+const isWritePage = (site, url) => WRITE_ONLY_SITES.includes(site) && isFeedPage(site, url);
+
 // Built-in feed sites plus the ones you added, minus anything on the block list (blocking wins).
 function allFeedSites(stored = [], blocked = []) {
   return [...new Set([...Object.keys(FEED_PATHS), ...stored])].filter(s => !blocked.includes(s)).sort();

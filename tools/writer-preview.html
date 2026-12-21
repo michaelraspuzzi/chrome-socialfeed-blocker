@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Try writer.js outside x.com: a stand-in for X's home page (inline composer + Post button)
+     and a fake chrome API. Serve the repo root (python3 -m http.server 8765) and open
+     http://localhost:8765/tools/writer-preview.html -->
+<html><head><meta charset="utf-8"><title>Writer preview</title>
+<style>body{margin:0;background:#000;color:#fff;font:15px system-ui} .cell{height:300px;border-bottom:1px solid #333;padding:20px}</style>
+</head><body>
+<nav><a data-testid="AppTabBar_Profile_Link" href="/someone">Profile</a> <a data-testid="AppTabBar_Home_Link" href="/home">Home</a></nav>
+<div data-testid="primaryColumn">
+  <div data-testid="tweetTextarea_0" contenteditable="true" style="min-height:40px;border:1px solid #444"></div>
+  <button data-testid="tweetButtonInline" aria-disabled="true">Post</button>
+  <div aria-label="Timeline: Your Home Timeline">
+    <div data-testid="cellInnerDiv" class="cell">a feed post</div>
+    <div data-testid="cellInnerDiv" class="cell">another feed post</div>
+  </div>
+</div>
+<div data-testid="sidebarColumn">trends</div>
+<script>
+  history.replaceState(null, "", "/home");
+  // Fake X composer: Post turns on with text, and sending clears the box.
+  const ed = document.querySelector('[data-testid="tweetTextarea_0"]'), btn = document.querySelector('[data-testid="tweetButtonInline"]');
+  ed.addEventListener("paste", e => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+  ed.addEventListener("input", () => btn.setAttribute("aria-disabled", ed.innerText.trim() ? "false" : "true"));
+  btn.onclick = () => { window.sent = (window.sent || []).concat(ed.innerText); setTimeout(() => { ed.textContent = ""; btn.setAttribute("aria-disabled", "true"); }, 400); };
+  const mem = {};
+  window.chrome = { runtime: { sendMessage: async m => ({ show: true }), getURL: p => "/" + p },
+    storage: { local: { get: async keys => Object.fromEntries([].concat(keys).filter(k => k in mem).map(k => [k, mem[k]])), set: async o => Object.assign(mem, o) } } };
+</script>
+<script src="/writer.js"></script>
+</body></html>

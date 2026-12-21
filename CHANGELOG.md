@@ -1,5 +1,14 @@
 # Update log
 
+## 1.7 (write-only branch) — Dec 21, 2026
+- **x.com is write-only.** Home and Explore no longer show a feed. They open the **Writer** instead: a quiet page with one box, "What's on your mind today?", and nothing to scroll.
+  - **Post** (or ⌘↵) sends through X's own composer, so it's a normal post. Photos, GIFs, polls and scheduling open X's full composer with your text already in it.
+  - **Drafts** save with the button or ⌘S, and what you're typing is kept if you close the tab.
+  - **My posts** lists what you sent from the Writer. Click one to find it on X.
+  - **Background** lets you pick your own picture (Shift-click for the default night scene).
+  - **Read the feed** goes to the breathe page, which still earns 5 minutes of the real feed.
+- Profiles, DMs, notifications, search and single posts work as before. Time in the Writer is logged as work, and the widget shows a violet "writing" pill.
+
 ## 1.6.2 — Dec 13, 2026
 - **Minimizing the widget makes it a tiny ring in the corner.** Click the widget and it shrinks to a 14px ring at the very top right, out of the way of YouTube's Create, bell and account buttons. Click the ring to bring the timer back. It stays small on every site until you click it again, and it pulses there instead of growing when time runs low.
 

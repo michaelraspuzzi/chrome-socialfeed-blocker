@@ -21,6 +21,8 @@ importScripts("words.js", "shared.js");
 //   feed  The free countdown on a feed site's scroll pages (see FEED_PATHS), shared by every tab
 //         on that site. When it runs out, the site's feed pages rest FEED_REST_MINUTES, and they
 //         stay shut once you're past the daily goal. freeSessions[site]
+//   write A write-only site's feed page (see WRITE_ONLY_SITES): the writer covers the feed, nothing
+//         counts down, and the time is logged as work.
 //   work  Any other page on a feed site: a WORK_MINUTES timer that never blocks. At 0:00 the
 //         widget asks what you're doing and counts overtime. workSessions[site]
 //
@@ -163,7 +165,7 @@ function checkMeeting(force) {
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "meeting") checkMeeting(true); });
 const watchCalls = () => chrome.alarms.create("meeting", { periodInMinutes: 0.5 });
 
-// What a tab on this url is timing: { mode: "pass" | "feed" | "work" | "meeting", site }, or null.
+// What a tab on this url is timing: { mode: "pass" | "feed" | "work" | "write" | "meeting", site }, or null.
 async function modeFor(tabId, url) {
   const { sites, feedSites } = await getSettings();
   if (await getMeeting()) {
@@ -175,7 +177,8 @@ async function modeFor(tabId, url) {
   const site = matchSite(url, feedSites);
   if (!site) return null;
   if (!isFeedPage(site, url)) return { mode: "work", site };
-  return { mode: (await passFor(tabId, site)) ? "pass" : "feed", site };
+  if (await passFor(tabId, site)) return { mode: "pass", site };
+  return { mode: isWritePage(site, url) ? "write" : "feed", site };
 }
 
 // Run on every navigation (including in-page ones on single-page apps like LinkedIn): send the
@@ -196,6 +199,9 @@ async function checkTab(tabId, url, tab) {
   }
   const site = matchSite(url, feedSites);
   if (!site) return;
+  // A write-only site gets the writer on every page: it shows itself on the feed pages only.
+  if (WRITE_ONLY_SITES.includes(site)) showWriter(tabId);
+  if (isWritePage(site, url)) return void showBanner(tabId);
   if (isFeedPage(site, url) && !(await passFor(tabId, site))) {
     const f = await feedSession(site, false);
     if (f.blocked) return void goTo(tabId, { url: blockedUrl(site, url, f.resting) });
@@ -246,7 +252,7 @@ async function tick(tabId, url, title, secs) {
   if (!m) return null;
   const now = Date.now(), ms = secs * 1000;
 
-  if (m.mode === "meeting") {
+  if (m.mode === "meeting" || m.mode === "write") {
     if (secs) await logWork(m.site, url, title, secs);
   } else if (m.mode === "work") {
     const { workSessions = {} } = await chrome.storage.session.get("workSessions");
@@ -290,6 +296,7 @@ async function passEnded(tabId, p) {
     if (!matchSite(tab.url, [p.site]) || (await isAllowedTab(tab, allowGroup))) return;
     // On a blocked site the time's simply up. On a feed site the normal feed rules take over.
     if (sites.includes(p.site)) goTo(tabId, { url: blockedUrl(p.site, tab.url, true) });
+    else if (isWritePage(p.site, tab.url)) showWriter(tabId);
     else if (isFeedPage(p.site, tab.url)) {
       const f = await feedSession(p.site, false);
       if (f.blocked) goTo(tabId, { url: blockedUrl(p.site, tab.url, true) });
@@ -308,6 +315,11 @@ async function view(tabId, url) {
     const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
     const meeting = await getMeeting();
     return { ...base, left: 1, total: 1, note: `open while you're on ${meeting?.app || "a call"}`, workMin: (workSeconds[dayKey()]?.[m.site] || 0) / 60 };
+  }
+
+  if (m.mode === "write") {
+    const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
+    return { ...base, left: 1, total: 1, note: "", workMin: (workSeconds[dayKey()]?.[m.site] || 0) / 60 };
   }
 
   if (m.mode === "work") {
@@ -371,6 +383,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     queued(() => tick(tabId, msg.url || sender.tab.url, msg.title || "", secs)).then(reply, () => reply(null));
     return true;
   }
+  // The writer asks whether to cover this page (it's a write page and the tab has no pass).
+  if (msg.type === "writer") {
+    modeFor(tabId, msg.url || sender.tab.url).then(m => reply({ show: m?.mode === "write" }), () => reply({ show: false }));
+    return true;
+  }
   if (msg.type === "workNote") {
     queued(() => workNote(tabId, msg.site, msg.url, msg.note)).then(reply, () => reply({ ok: false, problem: "try again" }));
     return true;
@@ -382,6 +399,10 @@ async function showBanner(tabId) {
   try { await chrome.scripting.executeScript({ target: { tabId }, files: ["banner.js"] }); } catch {}
 }
 
+// The writer covers a write-only site's feed pages. writer.js re-checks itself if it's already there.
+async function showWriter(tabId) {
+  try { await chrome.scripting.executeScript({ target: { tabId }, files: ["writer.js"] }); } catch {}
+}
 
 async function getSettings() {
   const { sites = [], redirect = "", allowGroup = DEFAULT_ALLOW_GROUP, feedSites = DEFAULT_FEED_SITES } =
