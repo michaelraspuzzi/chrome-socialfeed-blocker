@@ -7,8 +7,6 @@
 //                hopping in to check DMs stays out of the way but getting stuck scrolling doesn't.
 //                At 0:00 the worker sends the tab to the breathe page.
 //   pass         teal ring, 5:00 → 0:00 from a typed reason, shown the whole time
-//   meeting      you're on a Meet or Zoom call: nothing is timed, the violet pill says "on call"
-//                and the time is logged as work
 //   write        x.com's feed pages under the writer (writer.js): nothing counts down, the pill
 //                shows today's minutes there, logged as work
 //   work         violet ring, 10:00 → 0:00, then amber overtime (+1:23) and a box asking what
@@ -132,8 +130,8 @@
 
   function render() {
     if (!info) return;
-    const meeting = info.mode === "meeting", write = info.mode === "write";
-    const work = info.mode === "work" || meeting || write;
+    const write = info.mode === "write";
+    const work = info.mode === "work" || write;
     const over = info.mode === "work" && info.left <= 0;
     const color = over ? AMBER : work ? VIOLET : TEAL;
     const left = Math.max(0, Math.min(1, info.left / info.total));
@@ -150,10 +148,10 @@
     wrap.classList.toggle("quiet", quiet);
     wrap.style.setProperty("--t", color);
     ring.style.strokeDashoffset = over ? 0 : C * (1 - left);
-    $(".time").textContent = meeting ? "call" : write ? Math.floor(info.workMin) + "m" : over ? "+" + clock(info.left) : clock(Math.max(0, info.left) + 999);
-    $(".tag").textContent = meeting ? "open" : write ? "writing" : over ? "work · over" : "work";
+    $(".time").textContent = write ? Math.floor(info.workMin) + "m" : over ? "+" + clock(info.left) : clock(Math.max(0, info.left) + 999);
+    $(".tag").textContent = write ? "writing" : over ? "work · over" : "work";
     $(".fill").style.width = (1 - left) * 100 + "%";
-    if (meeting || write) { ring.style.strokeDashoffset = 0; $(".fill").style.width = "0%"; }
+    if (write) { ring.style.strokeDashoffset = 0; $(".fill").style.width = "0%"; }
 
     // Under the time: what you said you're doing (work), your reason or intention (feed), else today's minutes.
     const mins = work
@@ -228,11 +226,11 @@
     if (info && document.visibilityState === "visible") {
       pending++;
       info.left -= 1000;
-      if (info.mode === "work" || info.mode === "write" || info.mode === "meeting") info.workMin += 1 / 60; else info.usedMin += 1 / 60;
+      if (info.mode === "work" || info.mode === "write") info.workMin += 1 / 60; else info.usedMin += 1 / 60;
     }
     render();
     // Report every 5 seconds, and right away when a feed countdown hits zero.
-    if (++n % 5 === 0 || (info && info.mode !== "work" && info.mode !== "meeting" && info.mode !== "write" && info.left <= 0 && pending)) sync();
+    if (++n % 5 === 0 || (info && info.mode !== "work" && info.mode !== "write" && info.left <= 0 && pending)) sync();
   }, 1000);
 
   // ---- "What are you doing here?" ----

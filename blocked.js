@@ -104,7 +104,6 @@ const line = document.getElementById("line");
 
 // ---- "I need it": today's next rung of the ladder buys this tab PASS_MINUTES on this site ----
 // breathe → type a reason → breathe → type your #1 thing → round again (LADDER in shared.js).
-// On a Meet or Zoom call it just opens.
 let redirectTimer = null;
 const $ = id => document.getElementById(id);
 const needIt = $("needIt"), form = $("passForm"), reason = $("reason"), hint = $("hint"), go = $("go");
@@ -129,24 +128,15 @@ function showLadder(step) {
   el.hidden = false;
 }
 
-// Before the click, find out if you're on a call, so the button can say so.
-let state = null;
 async function loadState() {
-  try { state = await chrome.runtime.sendMessage({ type: "gate" }); } catch { state = null; }
-  if (state?.meeting && SITE && !SYSTEM_BLOCKED.includes(SITE)) {
-    needIt.textContent = `On a ${state.meeting.app} call · open ${SITE}`;
-    needIt.classList.add("call");
-  }
-  return state;
+  try { return await chrome.runtime.sendMessage({ type: "gate" }); } catch { return null; }
 }
-loadState();
 
 needIt.onclick = async () => {
   // Getting in means staying here, so stop any auto-redirect.
   clearTimeout(redirectTimer);
   $("footer").hidden = true;
   const s = await loadState();
-  if (s?.meeting) return location.replace(ORIGINAL);
   if (!s) return;
   needIt.hidden = true;
   gate = s.gate;

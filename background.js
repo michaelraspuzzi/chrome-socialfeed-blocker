@@ -111,67 +111,9 @@ function freshWork(w, now) {
   return w && now - w.lastAt <= REST_MS ? w : { left: WORK_MS, total: WORK_MS, lastAt: now, note: "" };
 }
 
-// ---- Meeting mode ----
-// While you're in a Google Meet or Zoom call in a browser tab, nothing is blocked or timed: blocked
-// and feed sites open straight away (to share your screen, look something up) and their time is
-// logged as work. Leaving the call puts every block back.
-const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/;
-const ZOOM_RE = /^https:\/\/([\w-]+\.)?zoom\.us\/(wc|j|s)\//;
-
-// Runs inside the call tab. The leave button only exists once you've joined, so a tab sitting on
-// the join screen doesn't count.
-function inCallProbe() {
-  return !!document.querySelector('[aria-label*="Leave call" i], [aria-label="Leave" i], [aria-label*="Leave meeting" i], .footer__leave-btn');
-}
-
-async function findCall() {
-  const tabs = await chrome.tabs.query({ url: ["https://meet.google.com/*", "https://*.zoom.us/*", "https://zoom.us/*"] });
-  for (const tab of tabs) {
-    if (tab.discarded || !(MEET_RE.test(tab.url) || ZOOM_RE.test(tab.url))) continue;
-    try {
-      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: inCallProbe });
-      if (result) return { tabId: tab.id, app: /zoom\.us/.test(tab.url) ? "Zoom" : "Google Meet" };
-    } catch {}
-  }
-  return null;
-}
-
-async function getMeeting() {
-  const { meeting = null } = await chrome.storage.session.get("meeting");
-  return meeting;
-}
-
-// Look for a call now. When one starts or ends, rebuild the blocks and log it.
-let lastCallCheck = 0, callCheck = null;
-function checkMeeting(force) {
-  if (!force && Date.now() - lastCallCheck < 5000 && callCheck) return callCheck;
-  lastCallCheck = Date.now();
-  callCheck = (async () => {
-    const was = await getMeeting();
-    const call = await findCall();
-    if (!!was === !!call) return was;
-    const meeting = call ? { ...call, since: Date.now() } : null;
-    await chrome.storage.session.set({ meeting });
-    const { passLog = [] } = await chrome.storage.local.get("passLog");
-    if (meeting) passLog.push({ at: Date.now(), kind: "meeting", site: meeting.app, url: "", reason: `On a ${meeting.app} call: sites open` });
-    else passLog.push({ at: Date.now(), kind: "meeting", site: was.app, url: "", reason: `Call ended after ${formatMinutes((Date.now() - was.since) / 60e3)}: blocks back on` });
-    await chrome.storage.local.set({ passLog });
-    await refresh();
-    return meeting;
-  })();
-  return callCheck;
-}
-
-chrome.alarms.onAlarm.addListener(a => { if (a.name === "meeting") checkMeeting(true); });
-const watchCalls = () => chrome.alarms.create("meeting", { periodInMinutes: 0.5 });
-
-// What a tab on this url is timing: { mode: "pass" | "feed" | "work" | "write" | "meeting", site }, or null.
+// What a tab on this url is timing: { mode: "pass" | "feed" | "work" | "write", site }, or null.
 async function modeFor(tabId, url) {
   const { sites, feedSites } = await getSettings();
-  if (await getMeeting()) {
-    const site = matchSite(url, sites) || matchSite(url, feedSites);
-    return site ? { mode: "meeting", site } : null;
-  }
   const blocked = matchSite(url, sites);
   if (blocked) return (await passFor(tabId, blocked)) ? { mode: "pass", site: blocked } : null;
   const site = matchSite(url, feedSites);
@@ -186,11 +128,6 @@ async function modeFor(tabId, url) {
 async function checkTab(tabId, url, tab) {
   const { sites, feedSites, allowGroup } = await getSettings();
   if (await isAllowedTab(tab, allowGroup)) return;
-  if (MEET_RE.test(url) || ZOOM_RE.test(url)) checkMeeting(true);
-  if (await getMeeting()) {
-    if (matchSite(url, sites) || matchSite(url, feedSites)) showBanner(tabId);
-    return;
-  }
   const blocked = matchSite(url, sites);
   if (blocked) {
     if (await passFor(tabId, blocked)) showBanner(tabId);
@@ -253,7 +190,7 @@ async function tick(tabId, url, title, secs) {
   if (!m) return null;
   const now = Date.now(), ms = secs * 1000;
 
-  if (m.mode === "meeting" || m.mode === "write") {
+  if (m.mode === "write") {
     if (secs) await logWork(m.site, url, title, secs);
   } else if (m.mode === "work") {
     const { workSessions = {} } = await chrome.storage.session.get("workSessions");
@@ -311,12 +248,6 @@ async function view(tabId, url) {
   const intention = intentions[m.site]?.text || "";
   const base = { ...m, ...(await getFeedToday()) };
 
-  if (m.mode === "meeting") {
-    const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
-    const meeting = await getMeeting();
-    return { ...base, left: 1, total: 1, note: `open while you're on ${meeting?.app || "a call"}`, workMin: (workSeconds[dayKey()]?.[m.site] || 0) / 60 };
-  }
-
   if (m.mode === "write") {
     const { workSeconds = {} } = await chrome.storage.local.get("workSeconds");
     return { ...base, left: 1, total: 1, note: "", workMin: (workSeconds[dayKey()]?.[m.site] || 0) / 60 };
@@ -369,12 +300,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     queued(() => grantPass(tabId, msg.site, msg.reason, msg.url, msg.gate)).then(reply, () => reply({ ok: false, problem: "try again" }));
     return true;
   }
-  // The breathe page asks which rung is next, and whether you're on a call (then it just opens).
+  // The breathe page asks which rung is next.
   if (msg.type === "gate") {
     (async () => {
-      const meeting = await checkMeeting(true);
       const { passLog = [] } = await chrome.storage.local.get("passLog");
-      return { gate: nextGate(passLog), step: todaysEntries(passLog).filter(isGate).length % LADDER.length, meeting, used: typedToday(passLog) };
+      return { gate: nextGate(passLog), step: todaysEntries(passLog).filter(isGate).length % LADDER.length, used: typedToday(passLog) };
     })().then(reply, () => reply(null));
     return true;
   }
@@ -407,7 +337,7 @@ async function showWriter(tabId) {
 async function getSettings() {
   const { sites: stored = [], redirect = "", allowGroup = DEFAULT_ALLOW_GROUP, feedSites = DEFAULT_FEED_SITES } =
     await chrome.storage.sync.get(["sites", "redirect", "allowGroup", "feedSites"]);
-  const sites = [...new Set([...stored, ...SYSTEM_BLOCKED])];
+  let sites = [...new Set([...stored, ...SYSTEM_BLOCKED])];
   // A blocked site is fully blocked, so it never also counts as a timed feed site.
   // A write-only site is never blocked: it always opens the writer.
   sites = sites.filter(s => !WRITE_ONLY_SITES.includes(s));
@@ -490,15 +420,13 @@ async function rebuildRules() {
   const groupIds = await allowedGroupIds(allowGroup);
   const tabs = groupIds.size ? await chrome.tabs.query({}) : [];
   const passTabIds = Object.keys(await getPasses()).map(Number);
-  const onCall = !!(await getMeeting());
   const excludedTabIds = [...new Set([...tabs.filter(t => groupIds.has(t.groupId)).map(t => t.id), ...passTabIds])];
 
   // Always land on the breathing screen first; it forwards to the redirect (if any).
   // \0 is the full original URL, stashed in the hash.
-  // On a call nothing is blocked, so there are no rules at all.
-  // System-blocked sites (SYSTEM_BLOCKED) can't load anyway, so they keep their rule on a call
+  // System-blocked sites (SYSTEM_BLOCKED) can't load anyway, so they keep their rule
   // and in every tab: the breathe page beats a "site can't be reached" error.
-  const ruled = onCall ? SYSTEM_BLOCKED : sites;
+  const ruled = sites;
   const addRules = ruled.map((site, i) => {
     const always = SYSTEM_BLOCKED.includes(site);
     return {
@@ -531,7 +459,7 @@ async function rebuildRules() {
 // Send every open tab that's on a blocked site to the breathing screen.
 async function sweepTabs() {
   const { sites, allowGroup } = await getSettings();
-  if (!sites.length || (await getMeeting())) return;
+  if (!sites.length) return;
   const groupIds = await allowedGroupIds(allowGroup);
   const tabs = await chrome.tabs.query({});
   for (const tab of tabs) {
@@ -558,8 +486,10 @@ function originalUrl(tabUrl) {
   return /^https?:\/\//.test(url) ? url : null;
 }
 
-chrome.runtime.onInstalled.addListener(() => { watchCalls(); refresh(); checkMeeting(true); });
-chrome.runtime.onStartup.addListener(() => { watchCalls(); refresh(); checkMeeting(true); });
+// Meeting mode (1.6) is gone: drop its alarm and saved call so nothing opens on a call anymore.
+const dropMeeting = () => { chrome.alarms?.clear("meeting"); chrome.storage.session.remove("meeting"); };
+chrome.runtime.onInstalled.addListener(() => { dropMeeting(); refresh(); });
+chrome.runtime.onStartup.addListener(() => { dropMeeting(); refresh(); });
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== "sync") return;
   // Blocking a site you're on mid-timer: end every pass on it so the block takes over now.
@@ -602,7 +532,6 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 });
 
 chrome.tabs.onRemoved.addListener(async tabId => {
-  if ((await getMeeting())?.tabId === tabId) checkMeeting(true);
   queued(async () => {
     if (await passFor(tabId)) await endPass(tabId);
     else syncRules();

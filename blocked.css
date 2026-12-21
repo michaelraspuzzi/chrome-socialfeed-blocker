@@ -166,9 +166,6 @@ footer {
 }
 #go:disabled { background: rgba(255, 255, 255, .08); color: var(--tertiary); cursor: default; }
 
-/* On a call the button is the way straight in, so it looks like one. */
-.need-it.call { color: rgba(var(--mint), .95); background: rgba(var(--mint), .1); padding: 8px 16px; font-size: 14px; }
-.need-it.call:hover { background: rgba(var(--mint), .18); color: rgba(var(--mint), 1); }
 
 /* ---- The ladder: breathe · why · breathe · #1 thing ---- */
 .ladder { display: flex; gap: 6px; margin: 32px 0 0; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
