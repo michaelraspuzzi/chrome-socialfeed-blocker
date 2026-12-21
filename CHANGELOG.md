@@ -7,7 +7,8 @@
   - **My posts** lists what you sent from the Writer. Click one to find it on X.
   - **Background** lets you pick your own picture (Shift-click for the default night scene).
   - **Read the feed** goes to the breathe page, which still earns 5 minutes of the real feed.
-- Profiles, DMs, notifications, search and single posts work as before. Time in the Writer is logged as work, and the widget shows a violet "writing" pill.
+- **Breathing is easier: 5 breaths, and any sound counts.** An out-breath passes if the mic hears anything above the room's noise, even briefly. No more blowing at the mic. With no mic, tap space during each out-breath.
+- **Meeting mode is gone.** Being on a Google Meet or Zoom call no longer opens blocked or feed sites.
 
 ## 1.6.2 — Dec 13, 2026
 - **Minimizing the widget makes it a tiny ring in the corner.** Click the widget and it shrinks to a 14px ring at the very top right, out of the way of YouTube's Create, bell and account buttons. Click the ring to bring the timer back. It stays small on every site until you click it again, and it pulses there instead of growing when time runs low.

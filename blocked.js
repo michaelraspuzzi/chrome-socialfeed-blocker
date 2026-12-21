@@ -189,9 +189,10 @@ form.onsubmit = async e => {
   }
 };
 
-// ---- Breathe: BREATHS_NEEDED slow breaths, 3 in and 5 out, with each out-breath heard ----
-// The mic listens for the rush of air on the out-breath: louder than the room, and louder than
-// the in-breath before it. No mic (or it's refused): hold the space bar through each out-breath.
+// ---- Breathe: BREATHS_NEEDED slow breaths, 3 in and 5 out ----
+// An out-breath counts if the mic hears anything above the room's noise during it, even
+// briefly. A normal breath is enough; no need to blow at the mic.
+// No mic (or it's refused): press the space bar at some point in each out-breath.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const median = xs => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] || 0;
 const mean = xs => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
@@ -242,8 +243,8 @@ async function runBreath() {
 
   const mic = await listen();
   $("breathTitle").textContent = mic.method === "mic"
-    ? `${BREATHS_NEEDED} slow breaths: in for 3, out for 5 through your mouth, toward the mic`
-    : `No mic, so hold the space bar while you breathe out (5), let go while you breathe in (3)`;
+    ? `${BREATHS_NEEDED} slow breaths with the flower: in for 3, out for 5`
+    : `No mic, so tap the space bar while you breathe out`;
 
   let floor = 0;
   if (mic.method === "mic") {
@@ -252,7 +253,8 @@ async function runBreath() {
     for (const end = performance.now() + 1500; performance.now() < end; await sleep(50)) xs.push(mic.level());
     floor = median(xs);
   }
-  const threshold = () => Math.max(floor * 2.2, floor + 0.002);
+  // Just above the room: a quiet breath clears it, steady background hum doesn't.
+  const threshold = () => Math.max(floor * 1.5, floor + 0.0008);
   say("Breathe in with the flower");
   restartPacer();
 
@@ -273,13 +275,14 @@ async function runBreath() {
         let ok;
         if (mic.method === "mic") {
           const thr = threshold();
-          const heard = outs.filter(v => v > thr).length / (outs.length || 1);
-          ok = heard >= 0.3 && mean(outs) > mean(ins) * 1.3;
+          // Two readings above the room (a tenth of a second) is enough.
+          const heard = outs.filter(v => v > thr).length;
+          ok = heard >= 2;
           // Follow the room if it gets quieter or louder, using its quietest moments.
           floor = 0.7 * floor + 0.3 * Math.min(median(ins), median(outs));
-          console.debug("breath", { heard: heard.toFixed(2), in: mean(ins).toFixed(4), out: mean(outs).toFixed(4), thr: thr.toFixed(4), ok });
+          console.debug("breath", { heard, in: mean(ins).toFixed(4), out: mean(outs).toFixed(4), thr: thr.toFixed(4), ok });
         } else {
-          ok = mean(outs) >= 0.75 && mean(ins) <= 0.25;
+          ok = outs.some(v => v > 0);
         }
         if (ok) {
           done++;
@@ -287,8 +290,8 @@ async function runBreath() {
           say(done < BREATHS_NEEDED ? `${done} of ${BREATHS_NEEDED}` : "Opening…");
         } else {
           say(mic.method === "mic"
-            ? "Didn't hear that one. Breathe out through your mouth, toward the mic"
-            : "Hold space for the whole out-breath, and let go on the in-breath");
+            ? "Didn't hear that one. Try breathing out a little closer to the mic"
+            : "Tap space while you breathe out");
         }
       }
       cycle = c;
