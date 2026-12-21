@@ -133,7 +133,7 @@
       .count.warn .fg { stroke: #f5a524; } .count.warn { color: #f5a524; }
       .count.over .fg { stroke: #f4212e; } .count.over { color: #f4212e; }
       .count[hidden] { display: none; }
-      .btn { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 18px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+      .btn { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 7px; height: 40px; padding: 0 18px; border-radius: 999px; font-weight: 600; font-size: 15px; }
       .btn svg { width: 17px; height: 17px; }
       .save { border: 1px solid rgba(255,255,255,.16); color: #d8d5d0; }
       .save:hover:not(:disabled) { background: rgba(255,255,255,.07); }
