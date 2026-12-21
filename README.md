@@ -11,6 +11,9 @@ A Chrome extension that makes site blocks stick but still lets you in when you r
 - **Timers run only while the tab is on screen.**
 - **Countdown widget** in the top right of feed pages, with a teal bar across the top of the page.
 
+## Block x.com for the rest of the Mac
+`tools/block-x/install.sh` blocks x.com and twitter.com in every app that uses the Mac's proxy setting (the Claude app's browser pane, Safari, most apps). Chrome with this extension skips the rule, so the Writer and Claude for Chrome still work. It asks for your password once. `tools/block-x/uninstall.sh` undoes it.
+
 ## Install
 1. Open `chrome://extensions` and turn on Developer mode.
 2. Click **Load unpacked** and pick this folder.

@@ -10,7 +10,8 @@
     "activeTab",
     "tabGroups",
     "scripting",
-    "alarms"
+    "alarms",
+    "proxy"
   ],
   "host_permissions": [
     "<all_urls>"

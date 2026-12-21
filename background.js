@@ -12,6 +12,12 @@ const DEFAULT_ALLOW_GROUP = "Claude";
 
 importScripts("words.js", "shared.js");
 
+// x.com is blocked for the whole Mac by a system proxy rule (tools/block-x), so the Claude app's
+// browser pane, Safari and other apps can't open it. This Chrome profile skips that rule and
+// connects directly, so the extension decides instead: your tabs get the Writer, and Claude for
+// Chrome's tab group gets the real site. Runs every time the worker starts.
+chrome.proxy.settings.set({ value: { mode: "direct" }, scope: "regular" }, () => void chrome.runtime.lastError);
+
 // ---- Timers ----
 // Every timer runs only while its page is on screen: the banner in the tab reports the seconds
 // the page was visible and focused, and the worker takes them off. A tab in the background, a
@@ -315,7 +321,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   // The writer asks whether to cover this page.
   if (msg.type === "writer") {
-    modeFor(tabId, msg.url || sender.tab.url).then(m => reply({ show: m?.mode === "write" }), () => reply({ show: false }));
+    // Claude for Chrome's tabs see the real site, never the Writer.
+    (async () => {
+      const { allowGroup } = await getSettings();
+      if (await isAllowedTab(sender.tab, allowGroup)) return { show: false };
+      const m = await modeFor(tabId, msg.url || sender.tab.url);
+      return { show: m?.mode === "write" };
+    })().then(reply, () => reply({ show: false }));
     return true;
   }
   if (msg.type === "workNote") {

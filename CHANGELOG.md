@@ -7,7 +7,8 @@
   - **My posts** lists what you sent from the Writer. Click one to copy it.
   - **Background** lets you pick your own picture (Shift-click for the default night scene).
   - Time in the Writer is logged as work, and the widget shows a violet "writing" pill.
-- **The Mac-wide x.com block is gone from the extension.** x.com no longer goes to the breathe page. Remove the `# block-x` lines from /etc/hosts too, or x.com won't load at all.
+- **x.com is blocked for the rest of the Mac, but not in Chrome.** `tools/block-x/install.sh` sets a system proxy rule that stops x.com and twitter.com in the Claude app's browser pane, Safari and other Mac apps, and removes the old `# block-x` lines from /etc/hosts. Site Blocker tells Chrome to skip that rule (new `proxy` permission), so in Chrome your tabs get the Writer and Claude for Chrome's tab group gets the real site to scroll. `tools/block-x/uninstall.sh` undoes it.
+- **Claude for Chrome's tabs never get the Writer.**
 - **Breathing is easier: 5 breaths, and any sound counts.** An out-breath passes if the mic hears anything above the room's noise, even briefly. No more blowing at the mic. With no mic, tap space during each out-breath.
 - **Meeting mode is gone.** Being on a Google Meet or Zoom call no longer opens blocked or feed sites.
 
