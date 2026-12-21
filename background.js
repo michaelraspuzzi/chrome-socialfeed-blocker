@@ -21,7 +21,7 @@ importScripts("words.js", "shared.js");
 //   feed  The free countdown on a feed site's scroll pages (see FEED_PATHS), shared by every tab
 //         on that site. When it runs out, the site's feed pages rest FEED_REST_MINUTES, and they
 //         stay shut once you're past the daily goal. freeSessions[site]
-//   write A write-only site's feed page (see WRITE_ONLY_SITES): the writer covers the feed, nothing
+//   write Any page on a write-only site (see WRITE_ONLY_SITES): the writer covers it, nothing
 //         counts down, and the time is logged as work.
 //   work  Any other page on a feed site: a WORK_MINUTES timer that never blocks. At 0:00 the
 //         widget asks what you're doing and counts overtime. workSessions[site]
@@ -176,9 +176,9 @@ async function modeFor(tabId, url) {
   if (blocked) return (await passFor(tabId, blocked)) ? { mode: "pass", site: blocked } : null;
   const site = matchSite(url, feedSites);
   if (!site) return null;
+  if (isWritePage(site)) return { mode: "write", site };
   if (!isFeedPage(site, url)) return { mode: "work", site };
-  if (await passFor(tabId, site)) return { mode: "pass", site };
-  return { mode: isWritePage(site, url) ? "write" : "feed", site };
+  return { mode: (await passFor(tabId, site)) ? "pass" : "feed", site };
 }
 
 // Run on every navigation (including in-page ones on single-page apps like LinkedIn): send the
@@ -199,9 +199,10 @@ async function checkTab(tabId, url, tab) {
   }
   const site = matchSite(url, feedSites);
   if (!site) return;
-  // A write-only site gets the writer on every page: it shows itself on the feed pages only.
-  if (WRITE_ONLY_SITES.includes(site)) showWriter(tabId);
-  if (isWritePage(site, url)) return void showBanner(tabId);
+  if (isWritePage(site)) {
+    showWriter(tabId);
+    return void showBanner(tabId);
+  }
   if (isFeedPage(site, url) && !(await passFor(tabId, site))) {
     const f = await feedSession(site, false);
     if (f.blocked) return void goTo(tabId, { url: blockedUrl(site, url, f.resting) });
@@ -296,7 +297,6 @@ async function passEnded(tabId, p) {
     if (!matchSite(tab.url, [p.site]) || (await isAllowedTab(tab, allowGroup))) return;
     // On a blocked site the time's simply up. On a feed site the normal feed rules take over.
     if (sites.includes(p.site)) goTo(tabId, { url: blockedUrl(p.site, tab.url, true) });
-    else if (isWritePage(p.site, tab.url)) showWriter(tabId);
     else if (isFeedPage(p.site, tab.url)) {
       const f = await feedSession(p.site, false);
       if (f.blocked) goTo(tabId, { url: blockedUrl(p.site, tab.url, true) });
@@ -383,7 +383,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     queued(() => tick(tabId, msg.url || sender.tab.url, msg.title || "", secs)).then(reply, () => reply(null));
     return true;
   }
-  // The writer asks whether to cover this page (it's a write page and the tab has no pass).
+  // The writer asks whether to cover this page.
   if (msg.type === "writer") {
     modeFor(tabId, msg.url || sender.tab.url).then(m => reply({ show: m?.mode === "write" }), () => reply({ show: false }));
     return true;
@@ -405,9 +405,12 @@ async function showWriter(tabId) {
 }
 
 async function getSettings() {
-  const { sites = [], redirect = "", allowGroup = DEFAULT_ALLOW_GROUP, feedSites = DEFAULT_FEED_SITES } =
+  const { sites: stored = [], redirect = "", allowGroup = DEFAULT_ALLOW_GROUP, feedSites = DEFAULT_FEED_SITES } =
     await chrome.storage.sync.get(["sites", "redirect", "allowGroup", "feedSites"]);
+  const sites = [...new Set([...stored, ...SYSTEM_BLOCKED])];
   // A blocked site is fully blocked, so it never also counts as a timed feed site.
+  // A write-only site is never blocked: it always opens the writer.
+  sites = sites.filter(s => !WRITE_ONLY_SITES.includes(s));
   return { sites, redirect, allowGroup: allowGroup.trim().toLowerCase(), feedSites: allFeedSites(feedSites, sites) };
 }
 
@@ -493,18 +496,24 @@ async function rebuildRules() {
   // Always land on the breathing screen first; it forwards to the redirect (if any).
   // \0 is the full original URL, stashed in the hash.
   // On a call nothing is blocked, so there are no rules at all.
-  const addRules = onCall ? [] : sites.map((site, i) => ({
-    id: i + 1,
-    priority: 1,
-    action: { type: "redirect", redirect: { regexSubstitution: blockedUrl(site, "\\0") } },
-    // requestDomains matches the domain and all its subdomains
-    condition: {
-      requestDomains: [site],
-      regexFilter: "^.+$",
-      resourceTypes: ["main_frame"],
-      ...(excludedTabIds.length && { excludedTabIds })
-    }
-  }));
+  // System-blocked sites (SYSTEM_BLOCKED) can't load anyway, so they keep their rule on a call
+  // and in every tab: the breathe page beats a "site can't be reached" error.
+  const ruled = onCall ? SYSTEM_BLOCKED : sites;
+  const addRules = ruled.map((site, i) => {
+    const always = SYSTEM_BLOCKED.includes(site);
+    return {
+      id: i + 1,
+      priority: 1,
+      action: { type: "redirect", redirect: { regexSubstitution: blockedUrl(site, "\\0") } },
+      // requestDomains matches the domain and all its subdomains
+      condition: {
+        requestDomains: [site],
+        regexFilter: "^.+$",
+        resourceTypes: ["main_frame"],
+        ...(!always && excludedTabIds.length && { excludedTabIds })
+      }
+    };
+  });
 
   // Versions before 1.0.5 used dynamic rules, which can't exclude tabs. Clear them out.
   const dynamic = await chrome.declarativeNetRequest.getDynamicRules();

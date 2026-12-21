@@ -112,7 +112,8 @@ let usedToday = [];
 let gate = null;
 let budgetText = "";
 
-if (!SITE) needIt.hidden = true;
+// No way in to a system-blocked site: it won't load on this Mac anyway.
+if (!SITE || SYSTEM_BLOCKED.includes(SITE)) needIt.hidden = true;
 go.textContent = `Open for ${PASS_MINUTES} min`;
 
 const LADDER_NAMES = { breath: "breathe", reason: "why", goal: "#1 thing" };
@@ -132,7 +133,7 @@ function showLadder(step) {
 let state = null;
 async function loadState() {
   try { state = await chrome.runtime.sendMessage({ type: "gate" }); } catch { state = null; }
-  if (state?.meeting && SITE) {
+  if (state?.meeting && SITE && !SYSTEM_BLOCKED.includes(SITE)) {
     needIt.textContent = `On a ${state.meeting.app} call · open ${SITE}`;
     needIt.classList.add("call");
   }

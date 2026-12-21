@@ -1,20 +1,20 @@
-// Write-only x.com. On the feed pages (home, explore) this covers the page with a quiet place to
-// write: a composer, your drafts and the posts you sent from here. There's no feed to scroll.
+// Write-only x.com. Every page is covered with a quiet place to write: a composer, your drafts
+// and the posts you sent from here. There's no feed, no profiles, nothing to scroll. Only X's
+// sign-in pages and its own composer (for photos, GIFs, polls) show through.
 //
 // Posting goes through X's own composer: the text is pasted into the inline box at the top of
 // the home page (hidden under the writer) and its Post button is pressed, so X does the sending.
 // Photos, GIFs, polls and scheduling hand the text to X's full composer instead.
 //
 // background.js injects this on every x.com page and again on each navigation; a second
-// injection just re-checks. It asks the worker whether to show (a pass from the breathe page
-// opens the real feed instead). Drafts, sent posts and the background live in storage.local.
+// injection just re-checks. Drafts, sent posts and the background live in storage.local.
 (() => {
   if (window.__siteBlockerWriter) return void window.__siteBlockerWriter.recheck();
 
   const LIMIT = 280;
-  const WRITE_PATHS = [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/]; // FEED_PATHS["x.com"] in shared.js
-  const COMPOSE_PATHS = /^\/(compose|intent)\//;
-  const isWritePath = () => WRITE_PATHS.some(r => r.test(location.pathname));
+  const COMPOSE_PATHS = /^\/(compose|intent)\//;                          // X's composer, over the writer's page
+  const SIGN_IN_PATHS = /^\/(login|logout|signup|i\/flow|i\/oauth2|account)(\/|$)/; // so you can still sign in
+  const isWritePath = () => !COMPOSE_PATHS.test(location.pathname) && !SIGN_IN_PATHS.test(location.pathname);
 
   // ---- Page style: no scrolling and no timeline under the writer ----
   const pageStyle = document.createElement("style");
@@ -33,12 +33,10 @@
   const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICONS = {
     pen: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
-    user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",
     image: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5a1 1 0 1 0 0-.01",
     gif: "M3 5h18v14H3zM10 10H8v4h2v-1.5M13 10v4M16 14v-4h2.5M16 12h2",
     poll: "M5 6h2M10 6h9M5 12h2M10 12h6M5 18h2M10 18h8",
     clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M8 3h8",
-    feed: "M5 12h14M13 6l6 6-6 6",
     photo: "M4 7h3l2-2h6l2 2h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
     x: "M6 6l12 12M18 6L6 18",
   };
@@ -156,13 +154,11 @@
       <aside>
         <div class="brand"><b>𝕏</b> Writer</div>
         <button class="nav new">${icon(ICONS.pen)} New post</button>
-        <button class="nav profile">${icon(ICONS.user)} My profile</button>
         <div class="lists">
           <h3>Drafts</h3><ul class="drafts"></ul>
           <h3>My posts</h3><ul class="posts"></ul>
         </div>
         <div class="foot">
-          <button class="nav feed" title="Earn 5 minutes of feed on the breathe page">${icon(ICONS.feed)} Read the feed</button>
           <button class="nav bgpick" title="Pick a picture for the background (Shift-click to go back to the default)">${icon(ICONS.photo)} Background</button>
           <input class="file" type="file" accept="image/*" hidden>
         </div>
@@ -236,7 +232,6 @@
     if (m < 1440) return Math.round(m / 60) + "h";
     return Math.round(m / 1440) + "d";
   };
-  const handle = () => document.querySelector('a[data-testid="AppTabBar_Profile_Link"]')?.getAttribute("href")?.slice(1) || "";
   function say(msg, kind = "") {
     status.className = "status " + kind;
     status.textContent = msg;
@@ -278,9 +273,9 @@
       const li = document.createElement("li");
       li.innerHTML = `<button class="open"></button><small></small>`;
       li.querySelector(".open").textContent = norm(p.text);
-      li.querySelector(".open").title = p.text + "\n\nClick to find it on X";
+      li.querySelector(".open").title = p.text + "\n\nClick to copy";
       li.querySelector("small").textContent = ago(p.at);
-      li.querySelector(".open").onclick = () => findPost(p);
+      li.querySelector(".open").onclick = () => navigator.clipboard.writeText(p.text).then(() => say("Copied", "ok"), () => {});
       pl.appendChild(li);
     }
   }
@@ -332,14 +327,6 @@
   function newPost() {
     if (norm(text.value)) saveDraft();
     setComposer("", null);
-  }
-
-  // Search X for a post you sent from here.
-  function findPost(p) {
-    const h = handle();
-    const words = norm(p.text).split(" ").slice(0, 8).join(" ").replace(/"/g, "");
-    const q = (h ? `from:${h} ` : "") + `"${words}"`;
-    location.assign("/search?q=" + encodeURIComponent(q) + "&f=live");
   }
 
   // Click one of X's own links so it navigates inside the app (no reload).
@@ -450,10 +437,6 @@
   postBtn.onclick = post;
   saveBtn.onclick = () => { if (saveDraft()) say("Saved to drafts", "ok"); };
   $(".new").onclick = newPost;
-  $(".profile").onclick = () => xNavigate('a[data-testid="AppTabBar_Profile_Link"]', "/" + handle());
-  $(".feed").onclick = () => {
-    location.href = chrome.runtime.getURL("blocked.html?from=x.com#" + location.href);
-  };
   for (const b of root.querySelectorAll(".tool")) b.onclick = handOff;
   const file = $(".file");
   $(".bgpick").onclick = e => {
@@ -490,8 +473,7 @@
     if (!write && !compose) return setShown(false, false);
     const id = ++checking;
     let res;
-    // On X's composer (over the home page) ask about home, so a pass still shows the feed there.
-    try { res = await chrome.runtime.sendMessage({ type: "writer", url: write ? location.href : location.origin + "/home" }); }
+    try { res = await chrome.runtime.sendMessage({ type: "writer", url: location.href }); }
     catch { return teardown(); } // the extension was reloaded
     if (id !== checking) return;
     // While posting we hop from explore to home: stay up the whole time.

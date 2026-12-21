@@ -32,15 +32,21 @@ const FEED_PATHS = {
   "tiktok.com": [/^\/$/, /^\/(foryou|following|friends|explore|live)(\/|$)/]
 };
 
-// Write-only sites: their feed pages (FEED_PATHS) never show the feed. writer.js covers them with
-// a quiet page that only lets you write and post. The time there is logged as work.
-// A pass from the breathe page still opens the real feed for PASS_MINUTES.
+// Write-only sites: every page is covered by writer.js, a quiet page that only lets you write and
+// post. No feed, no breathe page and no passes; this wins over the block list too. The time there
+// is logged as work. (writer.js lets X's sign-in and its own composer through.)
 const WRITE_ONLY_SITES = ["x.com"];
-const isWritePage = (site, url) => WRITE_ONLY_SITES.includes(site) && isFeedPage(site, url);
+const isWritePage = site => WRITE_ONLY_SITES.includes(site);
+
+// Blocked for the whole Mac in /etc/hosts (the "# block-x" lines), so they can't load anywhere.
+// In Chrome they always go to the breathe page, even on a call, with no way in from there.
+// To let them back in, remove them here and delete those lines from /etc/hosts.
+const SYSTEM_BLOCKED = ["x.com", "twitter.com"];
 
 // Built-in feed sites plus the ones you added, minus anything on the block list (blocking wins).
 function allFeedSites(stored = [], blocked = []) {
-  return [...new Set([...Object.keys(FEED_PATHS), ...stored])].filter(s => !blocked.includes(s)).sort();
+  return [...new Set([...Object.keys(FEED_PATHS), ...stored])]
+    .filter(s => !blocked.includes(s) && !SYSTEM_BLOCKED.includes(s)).sort();
 }
 const isBuiltInFeed = site => site in FEED_PATHS;
 
