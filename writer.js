@@ -1,6 +1,7 @@
-// Write-only x.com. Every page is covered with a quiet place to write: a composer, your drafts
-// and the posts you sent from here. There's no feed, no profiles, nothing to scroll. Only X's
-// sign-in pages and its own composer (for photos, GIFs, polls) show through.
+// Write-only x.com. X's feed pages (home, explore) are covered, and you pick what to do instead:
+// Write (a quiet composer styled like X's own, with your drafts and the posts you sent from here),
+// Breathe (the breathe page), or Ask Claude (Claude Code finds it for you in Claude in Chrome).
+// Every other X page (a post, a profile) opens normally; background.js decides which is which.
 //
 // Posting goes through X's own composer: the text is pasted into the inline box at the top of
 // the home page (hidden under the writer) and its Post button is pressed, so X does the sending.
@@ -39,6 +40,10 @@
     clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M8 3h8",
     photo: "M4 7h3l2-2h6l2 2h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
     x: "M6 6l12 12M18 6L6 18",
+    globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18",
+    user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6",
+    leaf: "M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l7-7",
+    spark: "M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z",
   };
 
   root.innerHTML = `
@@ -77,6 +82,7 @@
       .foot { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); }
       .foot .nav { font-size: 14px; color: #9a9893; padding: 8px 12px; }
       .foot .nav:hover { color: #e9e7e4; }
+      .foot .nav[hidden] { display: none; }
       .foot svg { width: 18px; height: 18px; }
 
       /* ---- Main ---- */
@@ -107,23 +113,33 @@
       @keyframes rain { to { transform: translate(-10px, 40px); } }
       @media (prefers-reduced-motion: reduce) { .rain { animation: none; } }
 
-      .center { position: relative; width: min(860px, 100%); display: flex; flex-direction: column; align-items: center; }
-      h1 { margin: 0 0 26px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.45); }
+      .center { position: relative; width: min(620px, 100%); display: flex; flex-direction: column; align-items: center; }
+      /* The composer card, drawn like X's own draft window: black, avatar beside the text, a blue
+         "Everyone can reply" line, a rule, blue tools and a white Post pill. */
       .card {
-        width: 100%; padding: 22px 26px 16px; border-radius: 22px;
-        background: rgba(22, 22, 24, .78); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2);
-        border: 1px solid rgba(255,255,255,.10); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+        width: 100%; padding: 12px 16px 12px; border-radius: 16px; background: #000;
+        border: 1px solid #2f3336; box-shadow: 0 0 0 1px rgba(255,255,255,.04), 0 24px 70px rgba(0,0,0,.6);
       }
+      .top { display: flex; align-items: center; justify-content: space-between; height: 34px; margin-bottom: 6px; }
+      .close { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 999px; margin-left: -6px; color: #e7e9ea; }
+      .close:hover { background: rgba(231,233,234,.1); }
+      .drafts-link { color: #1d9bf0; font-weight: 700; font-size: 15px; padding: 0 12px; height: 32px; border-radius: 999px; }
+      .drafts-link:hover { background: rgba(29,155,240,.1); }
+      .compose { display: flex; gap: 12px; }
+      .avatar { width: 40px; height: 40px; flex: none; border-radius: 999px; background: #333639 center / cover no-repeat; }
+      .body { flex: 1; min-width: 0; padding-top: 6px; }
       textarea {
-        display: block; width: 100%; min-height: 64px; max-height: 46vh; resize: none; overflow-y: auto;
-        border: 0; outline: 0; padding: 0; background: transparent; color: #f3f1ee;
-        font: 400 19px/1.45 inherit; font-family: inherit;
+        display: block; width: 100%; min-height: 96px; max-height: 46vh; resize: none; overflow-y: auto;
+        border: 0; outline: 0; padding: 0; background: transparent; color: #e7e9ea;
+        font: 400 20px/1.3 inherit; font-family: inherit;
       }
-      textarea::placeholder { color: #8d8b87; }
-      .bar { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
-      .tools { display: flex; gap: 2px; flex: 1; }
-      .tool { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 999px; color: #c9c6c1; }
-      .tool:hover { background: rgba(255,255,255,.08); color: #fff; }
+      textarea::placeholder { color: #71767b; }
+      .reply { display: inline-flex; align-items: center; gap: 4px; margin: 10px 0 12px; padding: 2px 8px 2px 0; color: #1d9bf0; font-size: 14px; font-weight: 700; }
+      .reply svg { width: 15px; height: 15px; stroke-width: 2; }
+      .bar { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid #2f3336; }
+      .tools { display: flex; gap: 0; flex: 1; margin-left: -8px; }
+      .tool { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; color: #1d9bf0; }
+      .tool:hover { background: rgba(29,155,240,.1); }
       .count { display: flex; align-items: center; gap: 6px; margin-right: 8px; font-size: 13px; font-variant-numeric: tabular-nums; color: #8d8b87; }
       .count svg { width: 22px; height: 22px; transform: rotate(-90deg); stroke-width: 2.4; }
       .count .bg { stroke: rgba(255,255,255,.14); }
@@ -133,11 +149,33 @@
       .count[hidden] { display: none; }
       .btn { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 7px; height: 40px; padding: 0 18px; border-radius: 999px; font-weight: 600; font-size: 15px; }
       .btn svg { width: 17px; height: 17px; }
-      .save { border: 1px solid rgba(255,255,255,.16); color: #d8d5d0; }
+      .save { border: 1px solid #536471; color: #e7e9ea; height: 36px; padding: 0 16px; }
       .save:hover:not(:disabled) { background: rgba(255,255,255,.07); }
-      .post { background: #eff3f4; color: #0f1419; padding: 0 22px; }
+      .post { background: #eff3f4; color: #0f1419; height: 36px; padding: 0 16px; font-weight: 700; }
       .post:hover:not(:disabled) { background: #d7dbdc; }
-      .btn:disabled { opacity: .45; cursor: default; }
+      .btn:disabled { opacity: .5; cursor: default; }
+      .save:disabled { display: none; }
+
+      /* ---- The chooser: Write, Breathe or Ask Claude ---- */
+      .choose { position: relative; width: min(560px, 100%); display: flex; flex-direction: column; gap: 12px; }
+      .choose h2 { margin: 0 0 8px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
+      .choose p.sub { margin: -6px 0 10px; text-align: center; color: rgba(255,255,255,.7); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+      .pick {
+        display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; border-radius: 16px; text-align: left;
+        background: rgba(0,0,0,.82); border: 1px solid #2f3336; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      }
+      .pick:hover { border-color: #536471; background: rgba(16,16,18,.9); }
+      .pick svg { width: 24px; height: 24px; }
+      .pick b { display: block; font-size: 17px; color: #e7e9ea; }
+      .pick span { display: block; font-size: 14px; color: #71767b; margin-top: 2px; }
+      .pick.write svg { color: #1d9bf0; } .pick.breathe svg { color: #6ee7b7; } .pick.claude svg { color: #d97757; }
+      .askbox { display: none; padding: 14px 16px; border-radius: 16px; background: #000; border: 1px solid #2f3336; }
+      .askbox.on { display: block; }
+      .askbox textarea { min-height: 56px; font-size: 17px; }
+      .askrow { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+      .askrow .status { flex: 1; margin: 0; }
+      .askgo { background: #d97757; color: #fff; height: 36px; padding: 0 16px; }
+      .view-write .choose, .view-choose .center { display: none; }
       .status { min-height: 20px; margin-top: 10px; font-size: 13px; color: #9a9893; }
       .status.ok { color: #6ee7b7; } .status.err { color: #fca5a5; }
       .status button { color: #e9e7e4; text-decoration: underline; }
@@ -159,16 +197,38 @@
           <h3>My posts</h3><ul class="posts"></ul>
         </div>
         <div class="foot">
+          <button class="nav profile" hidden>${icon(ICONS.user)} My posts on X</button>
+          <button class="nav pick-again">${icon(ICONS.leaf)} Breathe or ask Claude</button>
           <button class="nav bgpick" title="Pick a picture for the background (Shift-click to go back to the default)">${icon(ICONS.photo)} Background</button>
           <input class="file" type="file" accept="image/*" hidden>
         </div>
       </aside>
-      <main>
+      <main class="view-choose">
         <div class="scene default"><div class="rain"></div></div>
+        <div class="choose">
+          <h2>X’s feed is closed</h2>
+          <p class="sub">Posts and profiles still open. What would you like to do?</p>
+          <button class="pick write">${icon(ICONS.pen)}<div><b>Write</b><span>Draft and post, nothing to scroll</span></div></button>
+          <button class="pick breathe">${icon(ICONS.leaf)}<div><b>Breathe</b><span>A slow breath, then on to something else</span></div></button>
+          <button class="pick claude">${icon(ICONS.spark)}<div><b>Ask Claude</b><span>Claude Code finds it on X for you</span></div></button>
+          <div class="askbox">
+            <textarea class="askq" placeholder="What should Claude find on X? e.g. reactions to the AI for Science demos, for a memo" rows="2" maxlength="600"></textarea>
+            <div class="askrow"><div class="status askstatus">Opens Claude Code in Terminal</div><button class="btn askgo" disabled>Ask Claude</button></div>
+          </div>
+        </div>
         <div class="center">
-          <h1>What’s on your mind today?</h1>
           <div class="card">
-            <textarea placeholder="Write a post…" spellcheck="true" rows="2"></textarea>
+            <div class="top">
+              <button class="close" title="Back to the choices">${icon(ICONS.x)}</button>
+              <button class="drafts-link" title="Your drafts are in the list on the left">Drafts</button>
+            </div>
+            <div class="compose">
+              <div class="avatar"></div>
+              <div class="body">
+                <textarea placeholder="What’s happening?" spellcheck="true" rows="3"></textarea>
+                <div class="reply">${icon(ICONS.globe)} Everyone can reply</div>
+              </div>
+            </div>
             <div class="bar">
               <div class="tools">
                 <button class="tool" data-tool="media" title="Add photos or video (opens X's composer)">${icon(ICONS.image)}</button>
@@ -180,7 +240,7 @@
                 <svg viewBox="0 0 24 24"><circle class="bg" cx="12" cy="12" r="9"/><circle class="fg" cx="12" cy="12" r="9"/></svg>
                 <span class="num"></span>
               </span>
-              <button class="btn save" disabled>${icon("M7 4h10v16l-5-4-5 4z")} Save draft</button>
+              <button class="btn save" disabled>Save draft</button>
               <button class="btn post" disabled>Post</button>
             </div>
             <div class="status"></div>
@@ -191,7 +251,7 @@
     </div>`;
 
   const $ = s => root.querySelector(s);
-  const text = $("textarea"), postBtn = $(".post"), saveBtn = $(".save"), status = $(".status");
+  const text = $(".body textarea"), postBtn = $(".post"), saveBtn = $(".save"), status = $(".card .status");
   const count = $(".count"), ringFg = $(".count .fg");
   const RING = 2 * Math.PI * 9;
   ringFg.style.strokeDasharray = RING;
@@ -444,6 +504,56 @@
     file.click();
   };
   file.onchange = () => { if (file.files[0]) pickBackground(file.files[0]).catch(() => say("Couldn't use that picture", "err")); file.value = ""; };
+
+  // ---- The chooser: Write, Breathe or Ask Claude. Picking Write lasts for this tab. ----
+  const main = $("main");
+  let view = sessionStorage.getItem("sbXChoice") === "write" ? "write" : "choose";
+  function setView(v) {
+    view = v;
+    main.className = "view-" + v;
+    if (v === "write") { sessionStorage.setItem("sbXChoice", "write"); setTimeout(() => text.focus(), 30); }
+    else sessionStorage.removeItem("sbXChoice");
+  }
+  $(".pick.write").onclick = () => setView("write");
+  $(".pick.breathe").onclick = () => location.assign(chrome.runtime.getURL("blocked.html?from=x.com#" + location.href));
+  const askbox = $(".askbox"), askq = $(".askq"), askgo = $(".askgo"), askstatus = $(".askstatus");
+  $(".pick.claude").onclick = () => { askbox.classList.add("on"); askq.focus(); };
+  askq.addEventListener("input", () => {
+    askgo.disabled = askq.value.trim().split(/\s+/).filter(w => w.length > 1).length < 2;
+    askstatus.className = "status askstatus";
+    askstatus.textContent = "Opens Claude Code in Terminal";
+  });
+  askq.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!askgo.disabled) askgo.click(); } });
+  askgo.onclick = async () => {
+    askgo.disabled = true;
+    askstatus.textContent = "Starting Claude…";
+    let res;
+    try { res = await chrome.runtime.sendMessage({ type: "askClaude", site: "x.com", query: askq.value, url: location.href }); }
+    catch (e) { res = { ok: false, problem: String(e?.message || e) }; }
+    if (res?.ok) { askstatus.className = "status askstatus ok"; askstatus.textContent = "Claude is on it in Terminal ✓"; askq.value = ""; }
+    else {
+      askstatus.className = "status askstatus err";
+      askstatus.textContent = /native messaging host/i.test(res?.problem || "") ? "Run tools/ask-claude/install.sh once to set this up" : (res?.problem || "Claude didn't start");
+      askgo.disabled = false;
+    }
+  };
+  $(".close").onclick = () => setView("choose");
+  $(".pick-again").onclick = () => setView("choose");
+  $(".drafts-link").onclick = () => {
+    const first = root.querySelector(".drafts li .open");
+    if (first) first.focus(); else say("No drafts yet: Save draft keeps one here");
+  };
+
+  // Your picture and profile, read from X's own sidebar (it's under the writer).
+  const PROFILE = 'a[data-testid="AppTabBar_Profile_Link"]';
+  function fromPage() {
+    const img = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"] img');
+    if (img?.src) $(".avatar").style.backgroundImage = `url("${img.src}")`;
+    const a = document.querySelector(PROFILE);
+    $(".profile").hidden = !a;
+    if (a) $(".profile").onclick = () => xNavigate(PROFILE, a.href);
+  }
+
   // Keys typed in the writer shouldn't reach X's shortcuts (n, j, k, /).
   for (const t of ["keydown", "keyup", "keypress"]) host.addEventListener(t, e => e.stopPropagation());
 
@@ -461,7 +571,9 @@
     host.style.display = show ? "block" : "none";
     if (show) {
       renderLists(); // refresh the "5m ago" times
-      if (!posting) setTimeout(() => text.focus(), 50);
+      fromPage();
+      setView(view);
+      if (!posting && view === "write") setTimeout(() => text.focus(), 50);
     }
   }
 

@@ -111,7 +111,8 @@ let usedToday = [];
 let gate = null;
 let budgetText = "";
 
-if (!SITE) needIt.hidden = true;
+// No way into a write-only site's feed (x.com): its posts and profiles open on their own.
+if (!SITE || WRITE_ONLY_SITES.includes(SITE)) needIt.hidden = true;
 go.textContent = `Open for ${PASS_MINUTES} min`;
 
 const LADDER_NAMES = { breath: "breathe", reason: "why", goal: "#1 thing" };
@@ -306,6 +307,52 @@ async function runBreath() {
   const res = await openSite(mic.method);
   if (res && !res.ok) say(res.problem || "Couldn't open it, try again");
 }
+
+// ---- "Ask Claude to find it": Claude Code searches the site for you in Claude in Chrome ----
+function stopRedirect() {
+  clearTimeout(redirectTimer);
+  document.getElementById("footer").hidden = true;
+}
+const askBtn = $("askBtn"), askForm = $("askForm"), askQuery = $("askQuery"), askGo = $("askGo"), askHint = $("askHint");
+const ASK_NAME = ASK_CLAUDE_SITES[SITE];
+if (ASK_NAME) askBtn.hidden = false;
+askBtn.onclick = () => {
+  stopRedirect();
+  askBtn.hidden = true;
+  askForm.hidden = false;
+  $("askTitle").textContent = `What should Claude find on ${ASK_NAME}?`;
+  askQuery.placeholder = SITE === "x.com"
+    ? "e.g. what people said about the AI for Science demos this week, for a memo"
+    : "e.g. recent posts from people at Anthropic about education";
+  askQuery.focus();
+};
+askQuery.oninput = () => {
+  askGo.disabled = askQuery.value.trim().split(/\s+/).filter(w => w.length > 1).length < 2;
+  askHint.className = "hint";
+  askHint.textContent = "Opens Claude Code in Terminal";
+};
+askQuery.onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askForm.requestSubmit(); }
+};
+askForm.onsubmit = async e => {
+  e.preventDefault();
+  askGo.disabled = true;
+  askHint.textContent = "Starting Claude…";
+  let res;
+  try { res = await chrome.runtime.sendMessage({ type: "askClaude", site: SITE, query: askQuery.value, url: ORIGINAL }); }
+  catch (err) { res = { ok: false, problem: String(err?.message || err) }; }
+  if (res?.ok) {
+    askHint.className = "hint";
+    askHint.textContent = "Claude is on it in Terminal ✓";
+    askQuery.value = "";
+  } else {
+    askHint.className = "hint over";
+    askHint.textContent = /native messaging host/i.test(res?.problem || "")
+      ? "Run tools/ask-claude/install.sh once to set this up"
+      : res?.problem || "Claude didn't start";
+    askGo.disabled = false;
+  }
+};
 
 chrome.storage.sync.get("redirect", ({ redirect = "" }) => {
   if (!redirect) return; // no redirect set: stay here and breathe

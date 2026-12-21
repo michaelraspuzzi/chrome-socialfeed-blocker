@@ -60,10 +60,11 @@ async function render() {
       li.querySelector(".meta").textContent = [
         e.kind === "unblock" ? `Unblocked ${e.site}`
           : e.kind === "meeting" ? `${e.site} call`
+          : e.kind === "claude" ? `Asked Claude to find it on ${e.site}`
           : `${PASS_MINUTES} min on ${e.site}` + (e.kind === "breath" ? " · breathed" : e.kind === "goal" ? " · #1 thing" : ""),
         e.intention && `intention: ${e.intention}`
       ].filter(Boolean).join(" · ");
-      if (e.kind === "unblock" || e.kind === "meeting") li.classList.add("unblock");
+      if (e.kind === "unblock" || e.kind === "meeting" || e.kind === "claude") li.classList.add("unblock");
       ol.append(li);
     }
     if (!byDay[day].length) ol.remove();

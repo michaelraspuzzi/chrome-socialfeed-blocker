@@ -22,6 +22,16 @@
     <p id="line" class="line"></p>
 
     <button id="needIt" class="need-it" type="button">I need it</button>
+    <!-- X, LinkedIn, Substack: Claude Code looks it up for you in Claude in Chrome. -->
+    <button id="askBtn" class="need-it ask-btn" type="button" hidden>Ask Claude to find it</button>
+    <form id="askForm" class="pass-form" hidden>
+      <p id="askTitle" class="form-title"></p>
+      <textarea id="askQuery" rows="2" maxlength="600" spellcheck="true" aria-label="What should Claude find"></textarea>
+      <div class="pass-row">
+        <span id="askHint" class="hint">Opens Claude Code in Terminal</span>
+        <button id="askGo" class="ask-go" type="submit" disabled>Ask Claude</button>
+      </div>
+    </form>
     <!-- Today's ladder: breathe · why · breathe · #1 thing, with the current rung lit. -->
     <p id="ladder" class="ladder" hidden></p>
     <div id="breathe" class="breathe" hidden>

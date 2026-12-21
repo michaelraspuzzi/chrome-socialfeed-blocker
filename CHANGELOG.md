@@ -1,5 +1,12 @@
 # Update log
 
+## 1.8 — Dec 21, 2026
+- **X: only the feed is closed.** Posts (like a link someone sends you), profiles, your own posts, notifications and search all open normally on the 10-minute work timer. Home, Explore and X's composer page are still covered.
+- **On X's feed you choose: Write, Breathe or Ask Claude.** Write opens the Writer (and stays the pick for that tab), Breathe goes to the breathe page, and Ask Claude takes a question. There's still no way into the feed itself: the breathe page has no "I need it" for X.
+- **The Writer looks like X's own draft window:** black card, your X picture beside "What's happening?", a blue "Everyone can reply", blue tools, a white Post pill and a Drafts link. Your background picture stays behind it. The sidebar has **My posts on X** (your profile) and **Breathe or ask Claude**.
+- **Ask Claude** on the breathe page for X, LinkedIn and Substack (and in X's chooser): type what you're after and Claude Code opens in Terminal, in `~/Documents/claude-finds`, with a prompt to find it using Claude in Chrome and report back with links. It only reads. Set up once with `tools/ask-claude/install.sh` (no password). Each ask is in the log.
+- **Substack dashboards stay open.** Checked: `yourpub.substack.com/publish`, posts, inbox, chat and profiles are work pages; only substack.com's home, Notes, Explore and leaderboards are timed feed.
+
 ## 1.7 (write-only branch) — Dec 21, 2026
 - **x.com is write-only.** Every x.com page opens the **Writer**: a quiet page with one box, "What's on your mind today?", and nothing to scroll. No feed, profiles or DMs, and no breathe page or passes, even if x.com is on your block list. Only X's sign-in pages show through.
   - **Post** (or ⌘↵) sends through X's own composer, so it's a normal post. Photos, GIFs, polls and scheduling open X's full composer with your text already in it.

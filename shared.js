@@ -24,7 +24,9 @@ const FEED_PATHS = {
   // substack.com's reader: home, Notes, Explore, leaderboards. Everything else is work: every
   // publication (yours.substack.com, its /publish dashboard), posts, chat, activity, profiles.
   "substack.com": [/^\/$/, /^\/home\/?$/, /^\/notes\/?$/, /^\/explore(\/|$)/, /^\/leaderboard(\/|$)/, /^\/browse(\/|$)/],
-  "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/],
+  // X's composer (/compose, /intent) opens over the home timeline, so it counts as feed too: the
+  // writer steps aside for it but the timeline under it stays hidden.
+  "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/, /^\/(compose|intent)\//],
   "youtube.com": [/^\/$/, /^\/shorts(\/|$)/, /^\/feed(\/|$)/],
   "instagram.com": [/^\/$/, /^\/explore(\/|$)/, /^\/reels?(\/|$)/, /^\/stories(\/|$)/],
   "facebook.com": [/^\/$/, /^\/home(\.php)?\/?$/, /^\/watch(\/|$)/, /^\/reels?(\/|$)/],
@@ -32,11 +34,16 @@ const FEED_PATHS = {
   "tiktok.com": [/^\/$/, /^\/(foryou|following|friends|explore|live)(\/|$)/]
 };
 
-// Write-only sites: every page is covered by writer.js, a quiet page that only lets you write and
-// post. No feed, no breathe page and no passes; this wins over the block list too. The time there
-// is logged as work. (writer.js lets X's sign-in and its own composer through.)
-const WRITE_ONLY_SITES = ["x.com"];
-const isWritePage = site => WRITE_ONLY_SITES.includes(site);
+// Write-only sites: their feed pages (FEED_PATHS) never show the feed. writer.js covers them
+// with a choice: Write (a quiet composer that posts through X), Breathe, or Ask Claude. There's
+// no pass into the feed. Every other page (a post, a profile, your notifications) opens normally
+// on the work timer. (writer.js lets X's sign-in and its own composer through.)
+const isWritePage = (site, url) => WRITE_ONLY_SITES.includes(site) && isFeedPage(site, url);
+
+// Sites where the breathe page (and X's chooser) offer "Ask Claude": it opens Claude Code in a
+// terminal with a prompt to find what you were after, using Claude in Chrome (tools/ask-claude).
+const ASK_CLAUDE_SITES = { "x.com": "X", "linkedin.com": "LinkedIn", "substack.com": "Substack" };
+const NATIVE_HOST = "local.siteblocker.ask_claude";
 
 // Built-in feed sites plus the ones you added, minus anything on the block list (blocking wins).
 function allFeedSites(stored = [], blocked = []) {

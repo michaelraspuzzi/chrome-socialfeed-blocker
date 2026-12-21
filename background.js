@@ -27,7 +27,7 @@ chrome.proxy.settings.set({ value: { mode: "direct" }, scope: "regular" }, () =>
 //   feed  The free countdown on a feed site's scroll pages (see FEED_PATHS), shared by every tab
 //         on that site. When it runs out, the site's feed pages rest FEED_REST_MINUTES, and they
 //         stay shut once you're past the daily goal. freeSessions[site]
-//   write Any page on a write-only site (see WRITE_ONLY_SITES): the writer covers it, nothing
+//   write A write-only site's feed page (see WRITE_ONLY_SITES): the writer covers it, nothing
 //         counts down, and the time is logged as work.
 //   work  Any other page on a feed site: a WORK_MINUTES timer that never blocks. At 0:00 the
 //         widget asks what you're doing and counts overtime. workSessions[site]
@@ -124,7 +124,7 @@ async function modeFor(tabId, url) {
   if (blocked) return (await passFor(tabId, blocked)) ? { mode: "pass", site: blocked } : null;
   const site = matchSite(url, feedSites);
   if (!site) return null;
-  if (isWritePage(site)) return { mode: "write", site };
+  if (isWritePage(site, url)) return { mode: "write", site };
   if (!isFeedPage(site, url)) return { mode: "work", site };
   return { mode: (await passFor(tabId, site)) ? "pass" : "feed", site };
 }
@@ -142,7 +142,8 @@ async function checkTab(tabId, url, tab) {
   }
   const site = matchSite(url, feedSites);
   if (!site) return;
-  if (isWritePage(site)) {
+  // A write-only site gets the writer on every page: it shows itself on the feed pages only.
+  if (WRITE_ONLY_SITES.includes(site)) {
     showWriter(tabId);
     return void showBanner(tabId);
   }
@@ -330,11 +331,35 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     })().then(reply, () => reply({ show: false }));
     return true;
   }
+  // "Ask Claude" on the breathe page or X's chooser: hand the request to Claude Code.
+  if (msg.type === "askClaude") {
+    askClaude(msg.site, msg.query, msg.url).then(reply, e => reply({ ok: false, problem: String(e?.message || e) }));
+    return true;
+  }
   if (msg.type === "workNote") {
     queued(() => workNote(tabId, msg.site, msg.url, msg.note)).then(reply, () => reply({ ok: false, problem: "try again" }));
     return true;
   }
 });
+
+// Opens Claude Code in a terminal with a prompt to find something on the site, through the
+// native host in tools/ask-claude (install.sh there sets it up).
+async function askClaude(site, query, url) {
+  const name = ASK_CLAUDE_SITES[site];
+  const q = String(query || "").trim().replace(/\s+/g, " ").slice(0, 600);
+  if (!name) return { ok: false, problem: "Not a site Claude can search for you" };
+  if (q.split(" ").filter(w => w.length > 1).length < 2) return { ok: false, problem: "a few more words" };
+  const prompt =
+    `Use Claude in Chrome (my real Chrome) to find this on ${name} (${site}) for me: ${q}\n\n` +
+    `My Site Blocker extension lets Claude in Chrome's tab group onto ${name}, so search there, ` +
+    `open what matters, and report back with links and a short summary. Only read: don't post, ` +
+    `like, follow, connect or message anyone.` + (url ? `\n\nI was on: ${url}` : "");
+  const res = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { prompt });
+  const { passLog = [] } = await chrome.storage.local.get("passLog");
+  passLog.push({ at: Date.now(), kind: "claude", site, url: url || "", reason: q });
+  await chrome.storage.local.set({ passLog: passLog.filter(e => e.at >= Date.now() - LOG_KEEP_DAYS * 864e5) });
+  return res?.ok ? { ok: true } : { ok: false, problem: res?.error || "Claude didn't start" };
+}
 
 // Put the widget on the page. banner.js skips itself if it's already there.
 async function showBanner(tabId) {
