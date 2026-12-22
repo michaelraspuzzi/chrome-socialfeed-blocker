@@ -342,7 +342,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
 });
 
-// Opens Claude Code in a terminal with a prompt to find something on the site, through the
+// Opens a Claude desktop session with a prompt to find something on the site, through the
 // native host in tools/ask-claude (install.sh there sets it up).
 async function askClaude(site, query, url) {
   const name = ASK_CLAUDE_SITES[site];

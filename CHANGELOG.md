@@ -1,5 +1,8 @@
 # Update log
 
+## 1.10.1 — Dec 21, 2026
+- **Ask Claude opens the Claude desktop app, not Terminal.** The Terminal session started without Claude in Chrome connected, so it found nothing. It now opens a new Code session with your request filled in; confirm the folder if asked, then press Return to send it. Run `tools/ask-claude/install.sh` again to switch over.
+
 ## 1.10 — Dec 21, 2026
 - **Three breaths.** The breathe page is now 3 breaths of 3 seconds in and 5 out, with a dot lighting after each, then on to your redirect (24 seconds, was 8). "I need it" also asks for 3 breaths, down from 5.
 - **Less text while you breathe.** Gone: the title, the sayings, "Heading to…" and most of the instructions. You see the flower, "in" / "out" and three dots, plus your own intention or #1 thing if you set one. On X, Ask Claude is only in the chooser.

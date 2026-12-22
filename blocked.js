@@ -303,7 +303,7 @@ askBtn.onclick = () => {
 askQuery.oninput = () => {
   askGo.disabled = askQuery.value.trim().split(/\s+/).filter(w => w.length > 1).length < 2;
   askHint.className = "hint";
-  askHint.textContent = "Opens Claude Code in Terminal";
+  askHint.textContent = "Opens in the Claude app";
 };
 askQuery.onkeydown = e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askForm.requestSubmit(); }
@@ -317,7 +317,7 @@ askForm.onsubmit = async e => {
   catch (err) { res = { ok: false, problem: String(err?.message || err) }; }
   if (res?.ok) {
     askHint.className = "hint";
-    askHint.textContent = "Claude is on it in Terminal ✓";
+    askHint.textContent = "Ready in the Claude app, press Return to send";
     askQuery.value = "";
   } else {
     askHint.className = "hint over";
