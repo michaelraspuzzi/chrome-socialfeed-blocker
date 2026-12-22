@@ -70,7 +70,7 @@ function isFeedPage(site, url) {
 // Each time you ask in again today, the next step comes up: breathe, type a reason, breathe,
 // type your #1 thing, then round again. Each step earns PASS_MINUTES.
 const LADDER = ["breath", "reason", "breath", "goal"];
-const BREATHS_NEEDED = 5;
+const BREATHS_NEEDED = 3;
 const INHALE_MS = 3000, EXHALE_MS = 5000; // matches --breath and the bloom keyframes in blocked.css
 
 const isGate = e => !e.kind || e.kind === "breath" || e.kind === "reason" || e.kind === "goal";

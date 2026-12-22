@@ -75,13 +75,11 @@
 
       /* ---- Sidebar, laid out like X's ---- */
       aside { display: flex; flex-direction: column; min-height: 0; padding: 4px 12px 12px; background: var(--bg); border-right: 1px solid var(--line); z-index: 1; }
-      .brand { width: 52px; height: 52px; display: grid; place-items: center; font-size: 28px; line-height: 1; }
+      .head { display: flex; align-items: center; justify-content: space-between; }
+      .round { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; }
+      .round:hover { background: var(--hover); }
+      .brand { width: 52px; height: 52px; font-size: 28px; line-height: 1; }
       .brand svg { width: 28px; height: 28px; }
-      .nav { display: flex; align-items: center; gap: 18px; padding: 12px; border-radius: 999px; align-self: flex-start; font-size: 20px; line-height: 24px; text-align: left; }
-      .nav svg { width: 26px; height: 26px; }
-      .nav:hover { background: var(--hover); }
-      .new { width: 90%; height: 52px; margin: 12px 0 4px; border-radius: 999px; background: var(--post); color: var(--post-text); font-size: 17px; font-weight: 700; }
-      .new:hover { background: var(--post-hover); }
       .lists { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
       h3 { margin: 14px 12px 4px; font-size: 15px; font-weight: 700; }
       ul { list-style: none; margin: 0; padding: 0; }
@@ -95,13 +93,13 @@
       li small { flex: none; padding-right: 12px; font-size: 13px; color: var(--muted); }
       li:hover small { display: none; }
       .empty { padding: 4px 12px; color: var(--muted); }
-      .foot { display: flex; flex-direction: column; padding-top: 8px; }
-      .foot .nav { font-size: 15px; line-height: 20px; gap: 12px; padding: 9px 12px; color: var(--muted); }
-      .foot .nav svg { width: 20px; height: 20px; }
-      .foot .nav:hover { color: var(--text); }
-      .profile { display: flex; align-items: center; gap: 12px; padding: 12px; margin-top: 4px; border-radius: 999px; text-align: left; }
+      .foot { display: flex; align-items: center; padding-top: 8px; }
+      .foot .round { width: 36px; height: 36px; color: var(--muted); }
+      .foot .round:hover { color: var(--text); }
+      .profile { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 12px; border-radius: 999px; text-align: left; }
       .profile:hover { background: var(--hover); }
-      .profile b, .profile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 165px; }
+      .profile b, .profile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .profile > div:last-child { min-width: 0; }
       .profile span { color: var(--muted); }
 
       /* ---- Behind the card: aurora when X is dark, plain when it's light, or your picture ---- */
@@ -197,19 +195,20 @@
     </style>
     <div class="app">
       <aside>
-        <div class="brand">𝕏</div>
-        <button class="nav pick-again">${icon(ICONS.leaf)} Breathe or Claude</button>
-        <button class="new">New post</button>
+        <div class="head">
+          <button class="round brand" aria-label="Back to the choices" title="Back to the choices">𝕏</button>
+          <button class="round new" aria-label="New post" title="New post">${icon(ICONS.pen)}</button>
+        </div>
         <div class="lists">
           <h3>Drafts</h3><ul class="drafts"></ul>
           <h3>Sent from here</h3><ul class="posts"></ul>
         </div>
         <div class="foot">
-          <button class="nav bgpick">${icon(ICONS.photo)} Background picture</button>
-          <button class="nav bgreset" hidden>${icon(ICONS.x)} Remove picture</button>
+          <button class="profile" title="See your posts on X" hidden><div class="avatar"></div><div><b class="who"></b><span class="handle"></span></div></button>
+          <button class="round bgpick" aria-label="Background picture" title="Background picture">${icon(ICONS.photo)}</button>
+          <button class="round bgreset" aria-label="Remove background picture" title="Remove background picture" hidden>${icon(ICONS.x)}</button>
           <input class="file" type="file" accept="image/*" hidden>
         </div>
-        <button class="profile" title="See your posts on X" hidden><div class="avatar"></div><div><b class="who"></b><span class="handle"></span></div></button>
       </aside>
       <main class="view-choose">
         <div class="scene aurora"><canvas></canvas></div>
@@ -217,7 +216,7 @@
           <h2>X’s feed is closed</h2>
           <p class="sub">Posts and profiles still open. What would you like to do?</p>
           <button class="pick write">${icon(ICONS.pen)}<div><b>Write</b><span>Draft and post, nothing to scroll</span></div></button>
-          <button class="pick breathe">${icon(ICONS.leaf)}<div><b>Breathe</b><span>A slow breath, then on to something else</span></div></button>
+          <button class="pick breathe">${icon(ICONS.leaf)}<div><b>Breathe</b><span>Three slow breaths</span></div></button>
           <button class="pick claude">${icon(ICONS.spark)}<div><b>Ask Claude</b><span>Claude Code finds it on X for you</span></div></button>
           <div class="askbox">
             <textarea class="askq" placeholder="What should Claude find on X? e.g. reactions to the AI for Science demos, for a memo" rows="2" maxlength="600"></textarea>
@@ -737,7 +736,7 @@
     }
   };
   $(".close").onclick = () => setView("choose");
-  $(".pick-again").onclick = () => setView("choose");
+  $(".brand").onclick = () => setView("choose");
   $(".drafts-link").onclick = () => {
     $(".app").classList.toggle("lists-open"); // only matters in a narrow window, where the list is hidden
     const first = root.querySelector(".drafts li .open");

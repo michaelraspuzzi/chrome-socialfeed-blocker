@@ -16,14 +16,16 @@
       <div class="petal" style="--a: 240deg"></div>
       <div class="petal" style="--a: 300deg"></div>
     </div>
-    <h1>Breathe</h1>
     <p id="cue" class="cue">in</p>
-    <!-- One line only: "time's up", else your intention, else a saying. -->
-    <p id="line" class="line"></p>
+    <div id="dots" class="dots" aria-hidden="true"></div>
+    <!-- Only when there's something of yours to say: time's up, your #1 thing, your intention. -->
+    <p id="line" class="line" hidden></p>
 
-    <button id="needIt" class="need-it" type="button">I need it</button>
-    <!-- X, LinkedIn, Substack: Claude Code looks it up for you in Claude in Chrome. -->
-    <button id="askBtn" class="need-it ask-btn" type="button" hidden>Ask Claude to find it</button>
+    <div class="asks">
+      <button id="needIt" class="need-it" type="button">I need it</button>
+      <!-- LinkedIn, Substack: Claude Code looks it up for you in Claude in Chrome. X's chooser has its own. -->
+      <button id="askBtn" class="need-it" type="button" hidden>Ask Claude</button>
+    </div>
     <form id="askForm" class="pass-form" hidden>
       <p id="askTitle" class="form-title"></p>
       <textarea id="askQuery" rows="2" maxlength="600" spellcheck="true" aria-label="What should Claude find"></textarea>
@@ -35,8 +37,6 @@
     <!-- Today's ladder: breathe · why · breathe · #1 thing, with the current rung lit. -->
     <p id="ladder" class="ladder" hidden></p>
     <div id="breathe" class="breathe" hidden>
-      <p id="breathTitle" class="breath-title"></p>
-      <div id="dots" class="dots"></div>
       <div class="meter"><div id="meterFill"></div></div>
       <p id="breathStatus" class="breath-status"></p>
     </div>
@@ -49,11 +49,6 @@
       </div>
     </form>
   </main>
-
-  <footer id="footer" hidden>
-    <span id="dest"></span>
-    <div class="bar"><div id="fill"></div></div>
-  </footer>
 
   <script src="words.js"></script>
   <script src="shared.js"></script>

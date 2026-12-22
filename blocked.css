@@ -45,37 +45,16 @@ main { display: flex; flex-direction: column; align-items: center; text-align: c
   animation: bloom var(--breath) ease-in-out infinite;
 }
 
-h1 {
-  margin: 0;
-  font-size: 34px;
-  font-weight: 600;
-  letter-spacing: -.02em;
-}
 .cue {
-  margin: 4px 0 0;
-  height: 20px;
-  font-size: 15px;
-  color: var(--secondary);
+  margin: 0;
+  height: 36px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 500;
+  letter-spacing: -.01em;
   transition: opacity .6s ease;
 }
 .cue.fade { opacity: 0; }
-
-
-
-
-
-footer {
-  position: fixed;
-  bottom: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(200px, calc(100% - 32px));
-  text-align: center;
-  font-size: 12px;
-  color: var(--tertiary);
-}
-.bar { margin-top: 10px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
-#fill { height: 100%; width: 0; border-radius: 2px; background: rgba(var(--mint), .7); }
 
 /* 3 s in (blooms), 5 s out (closes): 37.5% of the 8 s breath. INHALE_MS / EXHALE_MS in shared.js. */
 @keyframes bloom {
@@ -113,8 +92,8 @@ footer {
 .line.intention { color: rgba(var(--mint), .9); }
 
 /* ---- "I need it" ---- */
+.asks { display: flex; justify-content: center; gap: 4px; margin-top: 36px; }
 .need-it {
-  margin-top: 40px;
   padding: 6px 12px;
   border: none;
   background: none;
@@ -178,9 +157,8 @@ footer {
 
 /* ---- Breathe step ---- */
 .breathe { margin-top: 20px; width: min(420px, calc(100vw - 32px)); animation: rise .4s cubic-bezier(.2, .8, .2, 1); }
-.breath-title { margin: 0 0 14px; font-size: 14px; line-height: 1.4; color: var(--secondary); }
-.dots { display: flex; justify-content: center; gap: 10px; }
-.dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .1); transition: background .4s, transform .4s; }
+.dots { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .1); transition: background .4s, transform .4s; }
 .dots i.on { background: rgba(var(--mint), .9); transform: scale(1.15); }
 .meter { margin: 16px auto 0; width: 160px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 #meterFill { height: 100%; width: 0; background: rgba(255, 255, 255, .25); transition: width .08s linear; }
@@ -188,7 +166,6 @@ footer {
 .breath-status { margin: 12px 0 0; min-height: 18px; font-size: 12px; color: var(--tertiary); }
 
 /* Ask Claude: same look as "I need it" and its form, with a warm accent on the button. */
-.ask-btn { margin-top: 6px; }
 .ask-go {
   flex: none; height: 36px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
   font: 600 14px/1 inherit; font-family: inherit; background: #d97757; color: #fff;

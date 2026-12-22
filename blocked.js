@@ -1,30 +1,3 @@
-const SAYINGS = [
-  "create > consume",
-  "be here now",
-  "build, don't scroll",
-  "one thing first",
-  "small steps count",
-  "progress over perfection",
-  "focus is freedom",
-  "make something today",
-  "deep work wins",
-  "stay curious",
-  "choose your inputs",
-  "do the hard thing",
-  "rest is productive",
-  "momentum beats motivation",
-  "less noise, more signal",
-  "attention is precious",
-  "presence over pixels",
-  "you've got this",
-  "ship it",
-  "go outside"
-];
-
-// One full breath (in + out) before forwarding. Matches --breath in blocked.css.
-const BREATH_MS = 8000;
-const HOLD_MS = BREATH_MS;
-
 const KEEP_DAYS = 30;
 
 // A fresh block arrives with ?from=site. Count it once, then swap the param for ?seen=
@@ -63,8 +36,14 @@ function restartPacer() {
   pacerStart = performance.now();
   for (const el of document.querySelectorAll(".flower, .petal")) for (const a of el.getAnimations()) a.currentTime = 0;
 }
+// BREATHS_NEEDED dots, one lit after each breath. The mic step below lights them itself.
+const dots = document.getElementById("dots");
+dots.innerHTML = "<i></i>".repeat(BREATHS_NEEDED);
+const lightDots = n => [...dots.children].forEach((d, i) => d.classList.toggle("on", i < n));
+let resting = true;
 let shownPhase = "in";
 setInterval(() => {
+  if (resting) lightDots(Math.floor((performance.now() - pacerStart) / BREATH_CYCLE));
   const p = phaseAt(performance.now());
   if (p === shownPhase) return;
   shownPhase = p;
@@ -77,7 +56,7 @@ const SITE = params.get("from") || params.get("seen") || params.get("ended") || 
 // Where the tab was headed, stashed in the #hash by the background worker.
 const ORIGINAL = /^#https?:\/\//.test(location.hash) ? location.hash.slice(1) : SITE && "https://" + SITE;
 
-// One line under "Breathe": time's up > your intention > a saying.
+// One line under the flower: time's up > your #1 thing > your intention > nothing.
 const line = document.getElementById("line");
 (async () => {
   const { intentions = {}, feedSites = DEFAULT_FEED_SITES, sites = [] } =
@@ -97,9 +76,8 @@ const line = document.getElementById("line");
   } else if (intention) {
     line.textContent = intention;
     line.classList.add("intention");
-  } else {
-    line.textContent = SAYINGS[Math.floor(Math.random() * SAYINGS.length)];
   }
+  line.hidden = !line.textContent;
 })();
 
 // ---- "I need it": today's next rung of the ladder buys this tab PASS_MINUTES on this site ----
@@ -133,20 +111,18 @@ async function loadState() {
 }
 
 needIt.onclick = async () => {
-  // Getting in means staying here, so stop any auto-redirect.
-  clearTimeout(redirectTimer);
-  $("footer").hidden = true;
+  stopRedirect(); // getting in means staying here
   const s = await loadState();
   if (!s) return;
-  needIt.hidden = true;
+  needIt.hidden = askBtn.hidden = true;
   gate = s.gate;
   usedToday = s.used || [];
-  showLadder(s.step);
 
   const { usedMin, goal } = await getFeedToday();
   budgetText = usedMin < goal ? `${Math.floor(usedMin)} of ${goal} min used today` : `${formatMinutes(usedMin - goal)} over today's ${goal} min`;
 
   if (gate === "breath") return runBreath();
+  showLadder(s.step);
   form.hidden = false;
   if (gate === "goal") {
     $("formTitle").textContent = "What's your #1 thing today, and your next step on it?";
@@ -235,27 +211,25 @@ async function listen() {
 }
 
 async function runBreath() {
-  const box = $("breathe"), dots = $("dots"), status = $("breathStatus"), meter = $("meterFill");
+  const box = $("breathe"), status = $("breathStatus"), meter = $("meterFill");
   box.hidden = false;
-  dots.innerHTML = "<i></i>".repeat(BREATHS_NEEDED);
+  dots.hidden = false;
+  lightDots(0);
   const say = t => { status.textContent = t; };
-  say("Allow the microphone so it can hear you breathe out");
+  say("Allow the mic to hear you breathe");
 
   const mic = await listen();
-  $("breathTitle").textContent = mic.method === "mic"
-    ? `${BREATHS_NEEDED} slow breaths with the flower: in for 3, out for 5`
-    : `No mic, so tap the space bar while you breathe out`;
 
   let floor = 0;
   if (mic.method === "mic") {
-    say("Quiet for a moment while it listens to the room…");
+    say("Listening to the room…");
     const xs = [];
     for (const end = performance.now() + 1500; performance.now() < end; await sleep(50)) xs.push(mic.level());
     floor = median(xs);
   }
   // Just above the room: a quiet breath clears it, steady background hum doesn't.
   const threshold = () => Math.max(floor * 1.5, floor + 0.0008);
-  say("Breathe in with the flower");
+  say(mic.method === "mic" ? "" : "Tap space as you breathe out");
   restartPacer();
 
   let done = 0, cycle = -1, ins = [], outs = [];
@@ -266,7 +240,7 @@ async function runBreath() {
       cycle = -2;
       continue;
     }
-    if (cycle === -2) { restartPacer(); cycle = -1; say("Welcome back. Breathe in with the flower"); }
+    if (cycle === -2) { restartPacer(); cycle = -1; say(""); }
 
     const t = performance.now() - pacerStart;
     const c = Math.floor(t / BREATH_CYCLE);
@@ -286,12 +260,12 @@ async function runBreath() {
         }
         if (ok) {
           done++;
-          dots.children[done - 1].className = "on";
-          say(done < BREATHS_NEEDED ? `${done} of ${BREATHS_NEEDED}` : "Opening…");
+          lightDots(done);
+          say("");
         } else {
           say(mic.method === "mic"
-            ? "Didn't hear that one. Try breathing out a little closer to the mic"
-            : "Tap space while you breathe out");
+            ? "Didn't hear that one, try closer to the mic"
+            : "Tap space as you breathe out");
         }
       }
       cycle = c;
@@ -309,21 +283,21 @@ async function runBreath() {
 }
 
 // ---- "Ask Claude to find it": Claude Code searches the site for you in Claude in Chrome ----
+// Also ends the three quiet breaths: you're doing something else on this page now.
 function stopRedirect() {
   clearTimeout(redirectTimer);
-  document.getElementById("footer").hidden = true;
+  resting = false;
+  dots.hidden = true;
 }
 const askBtn = $("askBtn"), askForm = $("askForm"), askQuery = $("askQuery"), askGo = $("askGo"), askHint = $("askHint");
 const ASK_NAME = ASK_CLAUDE_SITES[SITE];
-if (ASK_NAME) askBtn.hidden = false;
+if (ASK_NAME && !WRITE_ONLY_SITES.includes(SITE)) askBtn.hidden = false;
 askBtn.onclick = () => {
   stopRedirect();
   askBtn.hidden = true;
   askForm.hidden = false;
   $("askTitle").textContent = `What should Claude find on ${ASK_NAME}?`;
-  askQuery.placeholder = SITE === "x.com"
-    ? "e.g. what people said about the AI for Science demos this week, for a memo"
-    : "e.g. recent posts from people at Anthropic about education";
+  askQuery.placeholder = "e.g. recent posts from people at Anthropic about education";
   askQuery.focus();
 };
 askQuery.oninput = () => {
@@ -356,15 +330,8 @@ askForm.onsubmit = async e => {
 
 chrome.storage.sync.get("redirect", ({ redirect = "" }) => {
   if (!redirect) return; // no redirect set: stay here and breathe
-
-  let host = redirect;
-  try { host = new URL(redirect).hostname.replace(/^www\./, ""); } catch {}
-  document.getElementById("dest").textContent = `Heading to ${host}`;
-  document.getElementById("footer").hidden = false;
-
-  const fill = document.getElementById("fill");
-  fill.animate([{ width: "0%" }, { width: "100%" }], { duration: HOLD_MS, easing: "linear", fill: "forwards" });
-
+  if (!resting) return;
+  // Three breaths, then a beat to see the last dot light.
   // replace() so the back button doesn't bounce you through this page again
-  redirectTimer = setTimeout(() => location.replace(redirect), HOLD_MS);
+  redirectTimer = setTimeout(() => location.replace(redirect), BREATHS_NEEDED * BREATH_CYCLE + 700);
 });

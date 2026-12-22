@@ -1,5 +1,10 @@
 # Update log
 
+## 1.10 — Dec 21, 2026
+- **Three breaths.** The breathe page is now 3 breaths of 3 seconds in and 5 out, with a dot lighting after each, then on to your redirect (24 seconds, was 8). "I need it" also asks for 3 breaths, down from 5.
+- **Less text while you breathe.** Gone: the title, the sayings, "Heading to…" and most of the instructions. You see the flower, "in" / "out" and three dots, plus your own intention or #1 thing if you set one. On X, Ask Claude is only in the chooser.
+- **Quieter Writer sidebar.** Just the X logo (click it for Write, Breathe or Ask Claude) and a small pencil for a new post. The background picture is an icon beside your name.
+
 ## 1.9 — Dec 21, 2026
 - **The Writer now matches X's real composer.** Sizes, colours and the font are measured from X's own page, and the icons, logo, name and picture are read from it live. The sidebar is laid out like X's too. It follows X's theme: dark or light.
 - **Photos and video attach right in the Writer.** Use the photo button, paste, or drop files anywhere. Up to 4 (JPG, PNG, WebP, GIF, MP4, MOV), with previews you can remove, and a post can be just photos. GIF search, polls, emoji and scheduling still open X's composer, now with your text and files in it and the right panel open. A draft keeps its attachments only while the tab is open.
