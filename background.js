@@ -342,7 +342,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
 });
 
-// Opens a Claude desktop session with a prompt to find something on the site, through the
+// Has Claude find something on the site, hidden, then opens the session in the Claude app. Uses the
 // native host in tools/ask-claude (install.sh there sets it up).
 async function askClaude(site, query, url) {
   const name = ASK_CLAUDE_SITES[site];
@@ -353,8 +353,8 @@ async function askClaude(site, query, url) {
     `Use Claude in Chrome (my real Chrome) to find this on ${name} (${site}) for me: ${q}\n\n` +
     `My Site Blocker extension lets Claude in Chrome's tab group onto ${name}, so search there, ` +
     `open what matters, and report back with links and a short summary. Only read: don't post, ` +
-    `like, follow, connect or message anyone.` + (url ? `\n\nI was on: ${url}` : "");
-  const res = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { prompt });
+    `like, follow, connect or message anyone. Close the tabs you opened when you're done.` + (url ? `\n\nI was on: ${url}` : "");
+  const res = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { prompt, name: `${name}: ${q}` });
   const { passLog = [] } = await chrome.storage.local.get("passLog");
   passLog.push({ at: Date.now(), kind: "claude", site, url: url || "", reason: q });
   await chrome.storage.local.set({ passLog: passLog.filter(e => e.at >= Date.now() - LOG_KEEP_DAYS * 864e5) });

@@ -12,7 +12,7 @@ A Chrome extension that makes site blocks stick but still lets you in when you r
 - **Countdown widget** in the top right of feed pages, with a teal bar across the top of the page.
 
 ## Ask Claude
-On the breathe page for LinkedIn and Substack, and in X's chooser, **Ask Claude** opens a new session in the Claude desktop app with your request filled in; press Return and it looks with Claude in Chrome. Set it up once with `tools/ask-claude/install.sh`.
+On the breathe page for LinkedIn and Substack, and in X's chooser, **Ask Claude** looks for what you were after in the background with Claude in Chrome, then opens the finished session in the Claude desktop app. Set it up once with `tools/ask-claude/install.sh`.
 
 ## Block x.com for the rest of the Mac
 `tools/block-x/install.sh` blocks x.com and twitter.com in every app that uses the Mac's proxy setting (the Claude app's browser pane, Safari, most apps). Chrome with this extension skips the rule, so the Writer and Claude for Chrome still work. It asks for your password once. `tools/block-x/uninstall.sh` undoes it.

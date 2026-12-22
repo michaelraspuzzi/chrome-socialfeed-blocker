@@ -1,5 +1,8 @@
 # Update log
 
+## 1.10.2 — Dec 21, 2026
+- **Ask Claude runs by itself.** Click it and Claude starts looking right away, with no Terminal window and nothing to press. When it's done, the session opens in the Claude desktop app with the answer in it, ready for follow-ups. While hidden it can only use the browser: no files, commands or other connectors. It stops after 10 minutes and opens what it has. Run `tools/ask-claude/install.sh` again to switch over.
+
 ## 1.10.1 — Dec 21, 2026
 - **Ask Claude opens the Claude desktop app, not Terminal.** The Terminal session started without Claude in Chrome connected, so it found nothing. It now opens a new Code session with your request filled in; confirm the folder if asked, then press Return to send it. Run `tools/ask-claude/install.sh` again to switch over.
 

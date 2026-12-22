@@ -220,7 +220,7 @@
           <button class="pick claude">${icon(ICONS.spark)}<div><b>Ask Claude</b><span>Claude Code finds it on X for you</span></div></button>
           <div class="askbox">
             <textarea class="askq" placeholder="What should Claude find on X? e.g. reactions to the new iPhone, with links" rows="2" maxlength="600"></textarea>
-            <div class="askrow"><div class="status askstatus">Opens in the Claude app</div><button class="btn askgo" disabled>Ask Claude</button></div>
+            <div class="askrow"><div class="status askstatus">Opens in Claude when it's ready</div><button class="btn askgo" disabled>Ask Claude</button></div>
           </div>
         </div>
         <div class="center">
@@ -719,7 +719,7 @@
   askq.addEventListener("input", () => {
     askgo.disabled = askq.value.trim().split(/\s+/).filter(w => w.length > 1).length < 2;
     askstatus.className = "status askstatus";
-    askstatus.textContent = "Opens in the Claude app";
+    askstatus.textContent = "Opens in Claude when it's ready";
   });
   askq.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!askgo.disabled) askgo.click(); } });
   askgo.onclick = async () => {
@@ -728,7 +728,7 @@
     let res;
     try { res = await chrome.runtime.sendMessage({ type: "askClaude", site: "x.com", query: askq.value, url: location.href }); }
     catch (e) { res = { ok: false, problem: String(e?.message || e) }; }
-    if (res?.ok) { askstatus.className = "status askstatus ok"; askstatus.textContent = "Ready in the Claude app, press Return to send"; askq.value = ""; }
+    if (res?.ok) { askstatus.className = "status askstatus ok"; askstatus.textContent = "Looking. It opens in Claude when it's ready"; askq.value = ""; }
     else {
       askstatus.className = "status askstatus err";
       askstatus.textContent = /native messaging host/i.test(res?.problem || "") ? "Run tools/ask-claude/install.sh once to set this up" : (res?.problem || "Claude didn't start");

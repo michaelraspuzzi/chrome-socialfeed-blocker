@@ -41,8 +41,8 @@ const FEED_PATHS = {
 const WRITE_ONLY_SITES = ["x.com"];
 const isWritePage = (site, url) => WRITE_ONLY_SITES.includes(site) && isFeedPage(site, url);
 
-// Sites where the breathe page (and X's chooser) offer "Ask Claude": it opens a
-// Claude desktop session with a prompt to find what you were after, using Claude in Chrome (tools/ask-claude).
+// Sites where the breathe page (and X's chooser) offer "Ask Claude": Claude looks
+// in the background with Claude in Chrome, then the session opens in the Claude app (tools/ask-claude).
 const ASK_CLAUDE_SITES = { "x.com": "X", "linkedin.com": "LinkedIn", "substack.com": "Substack" };
 const NATIVE_HOST = "local.siteblocker.ask_claude";
 
