@@ -1,5 +1,9 @@
 # Update log
 
+## 1.10.3 — Dec 21, 2026
+- **Ask Claude reads both X feeds.** When you ask about your feed, it checks Following first (newest first, through X's live search of people you follow), then For you, and says where each post came from. Name one to get just that. Before, it read only For you, the tab X opens on.
+- **Single posts open in the Claude app; the feed never does.** The Mac-wide block now lets through X's official page for one post (`platform.twitter.com`), and Ask Claude gives a **Read here** link to it beside the normal **On X** link. Everything on x.com itself stays blocked there. Run `tools/block-x/install.sh` again, or copy `block-x.pac` to `~/.block-x/`, then restart the Claude app.
+
 ## 1.10.2 — Dec 21, 2026
 - **Ask Claude runs by itself.** Click it and Claude starts looking right away, with no Terminal window and nothing to press. When it's done, the session opens in the Claude desktop app with the answer in it, ready for follow-ups. While hidden it can only use the browser: no files, commands or other connectors. It stops after 10 minutes and opens what it has. Run `tools/ask-claude/install.sh` again to switch over.
 

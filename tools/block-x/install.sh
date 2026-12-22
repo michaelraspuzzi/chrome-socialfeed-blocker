@@ -1,6 +1,7 @@
 #!/bin/bash
 # Blocks x.com for the whole Mac with a system proxy rule, except in Chrome with Site Blocker
 # (which bypasses it, so the Writer and Claude for Chrome still work there).
+# X's official single-post page (platform.twitter.com) is let through, so posts can be read anywhere.
 #   1. Copies block-x.pac to ~/.block-x and serves it at http://127.0.0.1:47219/block-x.pac
 #      from a login agent (macOS only reads proxy rule files over http).
 #   2. Points every enabled network service's automatic proxy setting at it.

@@ -344,6 +344,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // Has Claude find something on the site, hidden, then opens the session in the Claude app. Uses the
 // native host in tools/ask-claude (install.sh there sets it up).
+// X opens on "For you", which it ranks itself, so say to read Following as well.
+const X_FEED_HINT =
+  `\n\nIf I'm asking about my feed, read both tabs unless I name one: Following first, then ` +
+  `For you. Leave X's sort menu alone. For the newest posts from people I follow, use ` +
+  `https://x.com/search?q=filter%3Afollows%20-filter%3Areplies&f=live, which is in time order. Say ` +
+  `whether each post is from Following or For you, list a post once and skip ads. Another extension may hide the feed ` +
+  `on screen; the posts are still in the page text.` +
+  // x.com is blocked in the Claude app (tools/block-x), but X's page for a single post isn't.
+  `\n\nGive each post two links: [Read here](https://platform.twitter.com/embed/Tweet.html?id=POST_ID&theme=dark), ` +
+  `which opens in the Claude app, and [On X](the x.com link) for Chrome. POST_ID is the number after /status/.`;
+
 async function askClaude(site, query, url) {
   const name = ASK_CLAUDE_SITES[site];
   const q = String(query || "").trim().replace(/\s+/g, " ").slice(0, 600);
@@ -353,7 +364,8 @@ async function askClaude(site, query, url) {
     `Use Claude in Chrome (my real Chrome) to find this on ${name} (${site}) for me: ${q}\n\n` +
     `My Site Blocker extension lets Claude in Chrome's tab group onto ${name}, so search there, ` +
     `open what matters, and report back with links and a short summary. Only read: don't post, ` +
-    `like, follow, connect or message anyone. Close the tabs you opened when you're done.` + (url ? `\n\nI was on: ${url}` : "");
+    `like, follow, connect or message anyone. Close the tabs you opened when you're done.` +
+    (site === "x.com" ? X_FEED_HINT : "") + (url ? `\n\nI was on: ${url}` : "");
   const res = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { prompt, name: `${name}: ${q}` });
   const { passLog = [] } = await chrome.storage.local.get("passLog");
   passLog.push({ at: Date.now(), kind: "claude", site, url: url || "", reason: q });
