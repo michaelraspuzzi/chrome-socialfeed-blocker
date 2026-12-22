@@ -173,7 +173,7 @@
     const showAsk = over && !askDismissed;
     if (showAsk && ask.hidden) {
       $(".ask p").textContent = `${Math.round(info.total / 60e3)} min on ${info.site}. What are you doing here?`;
-      input.placeholder = info.note ? `still: ${info.note}` : "e.g. checking in guests for tonight's event";
+      input.placeholder = info.note ? `still: ${info.note}` : "e.g. answering comments on my post";
       hint.textContent = "Enter starts another " + Math.round(info.total / 60e3) + " min";
     }
     ask.hidden = !showAsk;

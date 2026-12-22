@@ -129,7 +129,7 @@ needIt.onclick = async () => {
     reason.placeholder = "e.g. finish the Q4 review: write the summary slide";
   } else {
     $("formTitle").textContent = `What do you need on ${SITE}?`;
-    reason.placeholder = "e.g. replying to Ahsan's DM about the hackathon judges";
+    reason.placeholder = "e.g. replying to a message about next week's plans";
   }
   hint.classList.toggle("over", usedMin >= goal);
   reason.focus();
@@ -297,7 +297,7 @@ askBtn.onclick = () => {
   askBtn.hidden = true;
   askForm.hidden = false;
   $("askTitle").textContent = `What should Claude find on ${ASK_NAME}?`;
-  askQuery.placeholder = "e.g. recent posts from people at Anthropic about education";
+  askQuery.placeholder = "e.g. recent posts about electric bikes";
   askQuery.focus();
 };
 askQuery.oninput = () => {

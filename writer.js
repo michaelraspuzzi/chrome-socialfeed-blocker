@@ -219,7 +219,7 @@
           <button class="pick breathe">${icon(ICONS.leaf)}<div><b>Breathe</b><span>Three slow breaths</span></div></button>
           <button class="pick claude">${icon(ICONS.spark)}<div><b>Ask Claude</b><span>Claude Code finds it on X for you</span></div></button>
           <div class="askbox">
-            <textarea class="askq" placeholder="What should Claude find on X? e.g. reactions to the AI for Science demos, for a memo" rows="2" maxlength="600"></textarea>
+            <textarea class="askq" placeholder="What should Claude find on X? e.g. reactions to the new iPhone, with links" rows="2" maxlength="600"></textarea>
             <div class="askrow"><div class="status askstatus">Opens Claude Code in Terminal</div><button class="btn askgo" disabled>Ask Claude</button></div>
           </div>
         </div>

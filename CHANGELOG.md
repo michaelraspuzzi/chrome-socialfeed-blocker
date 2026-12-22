@@ -44,7 +44,7 @@
   4. **#1 thing.** Type your #1 thing today and your next step on it. After that, it shows on the breathe page.
   5. Then it goes round again.
 - **Real words only.** Typed reasons have to be mostly real English words, so keyboard mash like "dfdsf dsfds" doesn't pass anymore. Of last week's 238 reasons, every honest sentence still passes and none of the mash does.
-- **Substack only times its feed.** Your publications (Worldwide, Michael's Memos, Hardware Meetup, AI Science Studio, any *.substack.com) and their dashboards are work. So are posts, chat, activity and profiles. The feed timer runs only on substack.com's home, Notes, Explore and leaderboards.
+- **Substack only times its feed.** Publications (any *.substack.com) and their dashboards are work. So are posts, chat, activity and profiles. The feed timer runs only on substack.com's home, Notes, Explore and leaderboards.
 
 ## 1.5.1 — Dec 9, 2026
 - **Adding a site blocks it right away.** No more typing an intention first. Sites you blocked before keep their intention.

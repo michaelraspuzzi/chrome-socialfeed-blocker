@@ -142,7 +142,7 @@ async function removeSite(site) {
   const reason = await ask({
     title: `Unblock ${site}?`,
     message: intention ? `Your intention was: ${intention}. Why unblock it now?` : "Why unblock it now?",
-    placeholder: "e.g. running the meetup's X account all week for the launch",
+    placeholder: "e.g. posting updates all week for a launch",
     okLabel: "Unblock",
     check: text => checkReason(text, used).problem
   });
