@@ -1,5 +1,10 @@
 # Update log
 
+## 1.9 — Dec 21, 2026
+- **The Writer now matches X's real composer.** Sizes, colours and the font are measured from X's own page, and the icons, logo, name and picture are read from it live. The sidebar is laid out like X's too. It follows X's theme: dark or light.
+- **Photos and video attach right in the Writer.** Use the photo button, paste, or drop files anywhere. Up to 4 (JPG, PNG, WebP, GIF, MP4, MOV), with previews you can remove, and a post can be just photos. GIF search, polls, emoji and scheduling still open X's composer, now with your text and files in it and the right panel open. A draft keeps its attachments only while the tab is open.
+- **Aurora background.** Slow northern lights behind the Writer when X is dark, and plain white when X is light. Your own background picture still wins if you pick one, and **Remove picture** goes back. The aurora stops when the Writer isn't showing, and holds still if your Mac is set to reduce motion.
+
 ## 1.8 — Dec 21, 2026
 - **X: only the feed is closed.** Posts (like a link someone sends you), profiles, your own posts, notifications and search all open normally on the 10-minute work timer. Home, Explore and X's composer page are still covered.
 - **On X's feed you choose: Write, Breathe or Ask Claude.** Write opens the Writer (and stays the pick for that tab), Breathe goes to the breathe page, and Ask Claude takes a question. There's still no way into the feed itself: the breathe page has no "I need it" for X.

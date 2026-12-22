@@ -24,9 +24,9 @@ const FEED_PATHS = {
   // substack.com's reader: home, Notes, Explore, leaderboards. Everything else is work: every
   // publication (yours.substack.com, its /publish dashboard), posts, chat, activity, profiles.
   "substack.com": [/^\/$/, /^\/home\/?$/, /^\/notes\/?$/, /^\/explore(\/|$)/, /^\/leaderboard(\/|$)/, /^\/browse(\/|$)/],
-  // X's composer (/compose, /intent) opens over the home timeline, so it counts as feed too: the
+  // X's composer (/compose, /intent, GIF search) opens over the home timeline, so it counts as feed too: the
   // writer steps aside for it but the timeline under it stays hidden.
-  "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/, /^\/(compose|intent)\//],
+  "x.com": [/^\/$/, /^\/home\/?$/, /^\/explore(\/|$)/, /^\/(compose|intent|i\/foundmedia)\//],
   "youtube.com": [/^\/$/, /^\/shorts(\/|$)/, /^\/feed(\/|$)/],
   "instagram.com": [/^\/$/, /^\/explore(\/|$)/, /^\/reels?(\/|$)/, /^\/stories(\/|$)/],
   "facebook.com": [/^\/$/, /^\/home(\.php)?\/?$/, /^\/watch(\/|$)/, /^\/reels?(\/|$)/],
